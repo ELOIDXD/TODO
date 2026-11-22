@@ -23,6 +23,15 @@ namespace TODO
         
         private bool isLoadingData = false;
 
+        private Panel taskDetailsPanel = new Panel();
+
+        private Label taskDetailstitle = new Label();
+
+        private string? selectedTaskId = null;
+
+        private bool allowTaskNameEdit = false;
+
+
         private readonly string saveFilePatch =
             Path.Combine(
                 Environment.GetFolderPath(
@@ -40,6 +49,11 @@ namespace TODO
 
             BuildGridFromData();
 
+            ConfigureTaskDetailsView();
+
+            RegisterOutsideClickHandlers(this);
+
+
             btnAddDay.Click += BtnAddDay_Click;
             btnAddTask.Click += btnAddTask_Click;
 
@@ -49,9 +63,23 @@ namespace TODO
 
             dataGridView1.CellValueChanged += DataGridView1_CellEndEdit;
 
+            dataGridView1.CellEndEdit += DataGridView1_CellEndEdit;
+
+            dataGridView1.CellBeginEdit += DataGridView1_CellBeginEdit;
+
+            dataGridView1.EditingControlShowing += DataGridView1_EdittingControlShowing;
+
+            dataGridView1.MouseDown += DataGridView1_MouseDown;
+
             dataGridView1.CurrentCellDirtyStateChanged += DataGridView1_CurrentCellDirtyStateChanged;
 
+            dataGridView1.CellClick += DataGridView1_CellClick;
+
             FormClosing += Form1_FormClosing;
+
+            taskOptionsMenu.Items.Clear();
+
+            taskOptionsMenu.Items.Add("Rename Task", null, RenameTask_Click);
 
             taskOptionsMenu.Items.Add("Delete Task", null, DeleteTask_Click);
         }
@@ -104,6 +132,20 @@ namespace TODO
                 DataGridViewColumnSortMode.NotSortable;
 
             dataGridView1.Columns.Add(optionsColumn);
+
+            dataGridView1.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
+
+            dataGridView1.SelectionMode = DataGridViewSelectionMode.CellSelect;
+
+            dataGridView1.MultiSelect = false;
+        }
+
+        private void DataGridView1_CellBeginEdit(object? sender, DataGridViewCellCancelEventArgs e)
+        {
+            if (dataGridView1.Columns[e.ColumnIndex].Name == "TaskColumn" && !allowTaskNameEdit)
+            {
+                e.Cancel = true;
+            }
         }
 
         private void LoadData()
@@ -142,6 +184,14 @@ namespace TODO
             }
 
            
+        }
+
+        private void DataGridView1_Leave(object? sender, EventArgs e)
+        {
+            if (dataGridView1.IsCurrentCellInEditMode)
+            {
+                dataGridView1.EndEdit();
+            }
         }
 
         private void BuildGridFromData()
@@ -272,10 +322,136 @@ namespace TODO
 
             SaveData();
 
+            BeginTaksNameEdit(rowIndex);
+        }
+
+        private void DataGridView1_EdittingControlShowing(object? sender, DataGridViewEditingControlShowingEventArgs e)
+        {
+            if(e.Control is TextBox textBox)
+            {
+                textBox.KeyDown -= TaskNameTextBox_keyDown;
+                textBox.KeyDown += TaskNameTextBox_keyDown;
+            }
+        }
+
+        private void TaskNameTextBox_keyDown(object? sender, KeyEventArgs e)
+        {
+            if(e.KeyCode == Keys.Enter)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+
+                dataGridView1.EndEdit();
+            }
+        }
+
+        private void BeginTaksNameEdit(int rowIndex)
+        {
+            if (rowIndex < 0 || rowIndex >= dataGridView1.Rows.Count)
+                return;
+
             dataGridView1.CurrentCell = dataGridView1.Rows[rowIndex].Cells["TaskColumn"];
 
-            dataGridView1.BeginEdit(true);
+            dataGridView1.Focus();
+
+            allowTaskNameEdit = true;
+
+            try
+            {
+                dataGridView1.BeginEdit(true);
+            }
+            finally
+            {
+                allowTaskNameEdit = false;
+            }
+
+            if (dataGridView1.EditingControl is TextBox textBox)
+            {
+                textBox.SelectAll();
+            }
         }
+
+        private void ConfigureTaskDetailsView()
+        {
+            taskDetailsPanel.Dock = DockStyle.Fill;
+            taskDetailsPanel.Visible = false;
+            taskDetailsPanel.BackColor = this.BackColor;
+            Button backButton = new Button();
+
+            backButton.Text = "← Back to Tasks";
+            backButton.AutoSize = true;
+            backButton.Location = new Point(20, 20);
+
+            backButton.Click += BtnBackToTask_Click;
+
+            taskDetailstitle.AutoSize = true;
+            taskDetailstitle.Font = new Font("Segoe UI", 18, FontStyle.Bold);
+
+            taskDetailstitle.Location = new Point(20, 75);
+
+            Label informationLabel = new Label();
+
+            informationLabel.Text = "Task information and statistic will appear here.";
+
+            informationLabel.AutoSize = true;
+            informationLabel.Location = new Point(20, 125);
+
+            taskDetailsPanel.Controls.Add(backButton);
+            taskDetailsPanel.Controls.Add(taskDetailstitle);
+            taskDetailsPanel.Controls.Add(informationLabel);
+
+            this.Controls.Add(taskDetailsPanel);
+        }
+
+        private void OpenTaskDetails(string taskId)
+        {
+            dataGridView1.EndEdit();
+            SaveData();
+
+            TaskItem? task = todoData.Tasks.FirstOrDefault(t => t.Id == taskId);
+
+            if (task == null)
+                return;
+
+            selectedTaskId = task.Id;
+
+            taskDetailstitle.Text = task.Name;
+
+            taskDetailsPanel.Visible = true;
+            taskDetailsPanel.BringToFront();
+
+
+        }
+
+        private void BtnBackToTask_Click(object? sender, EventArgs e)
+        {
+            taskDetailsPanel.Visible = false;
+            selectedTaskId = null;
+        }
+
+        private void DataGridView1_CellClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+                return;
+
+            if (dataGridView1.Columns[e.ColumnIndex].Name != "TaskColumn")
+                return;
+
+            if (dataGridView1.IsCurrentCellInEditMode &&
+                dataGridView1.CurrentCell?.RowIndex == e.RowIndex &&
+                dataGridView1.CurrentCell?.ColumnIndex == e.ColumnIndex)
+            {
+                return;
+            }
+
+            string? taskId = dataGridView1.Rows[e.RowIndex].Tag as string;
+
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            OpenTaskDetails(taskId);
+        }
+
 
         private void SaveData()
         {
@@ -414,6 +590,7 @@ namespace TODO
             if (dataGridView1.Columns[e.ColumnIndex].Name != "OptionsColumn")
                 return;
 
+            FinishTaskEditing(false);
             selectedTaskRow = e.RowIndex;
 
             Rectangle cellRectangle = dataGridView1.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, true);
@@ -431,6 +608,59 @@ namespace TODO
                 selectedTaskRow = -1;
 
                 SaveData();
+            }
+        }
+
+        private void RenameTask_Click(Object? sender, EventArgs e)
+        {
+            if (selectedTaskRow < 0 || selectedTaskRow >= dataGridView1.Rows.Count)
+            {
+                return;
+            }
+
+            BeginTaksNameEdit(selectedTaskRow);
+        }
+
+        private void FinishTaskEditing(bool clearSelection)
+        {
+            if (dataGridView1.IsCurrentCellInEditMode)
+            {
+                dataGridView1.EndEdit();
+            }
+
+            if (clearSelection)
+            {
+                dataGridView1.CurrentCell = null;
+                dataGridView1.ClearSelection();
+            }
+        }
+
+        private void OutsideControl_MouaseDown(object? sender, MouseEventArgs e)
+        {
+            FinishTaskEditing(true);
+        }
+
+        private void RegisterOutsideClickHandlers(Control parent)
+        {
+            parent.MouseDown -= OutsideControl_MouaseDown;
+            parent.MouseDown += OutsideControl_MouaseDown;
+
+            foreach (Control child in parent.Controls)
+            {
+                if (child == dataGridView1)
+                    continue;
+
+                RegisterOutsideClickHandlers(child);
+            }
+        }
+
+        private void DataGridView1_MouseDown(object? sender, MouseEventArgs e)
+        {
+            DataGridView.HitTestInfo hit = dataGridView1.HitTest(e.X, e.Y);
+
+            if (hit.RowIndex < 0 || hit.ColumnIndex < 0)
+            {
+                FinishTaskEditing(true);
             }
         }
 
