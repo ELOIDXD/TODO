@@ -2,9 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
-using System.Runtime;
 using System.Text.Json;
-using System.Configuration;
 using System.Windows.Forms;
 using System.Collections.Generic;
 
@@ -15,13 +13,15 @@ namespace TODO
     public partial class Form1 : Form
     {
         
-        private int selectedTaskRow = -1;
+        private string? selectedTaskMenuId = null;
 
         private ContextMenuStrip taskOptionsMenu = new ContextMenuStrip();
 
         private TODO todoData = new TODO();
         
         private bool isLoadingData = false;
+
+        private bool dataLoadFailed = false;
 
         private Panel taskDetailsPanel = new Panel();
 
@@ -53,15 +53,11 @@ namespace TODO
 
             RegisterOutsideClickHandlers(this);
 
-
-            btnAddDay.Click += BtnAddDay_Click;
             btnAddTask.Click += btnAddTask_Click;
 
             dataGridView1.CellContentClick += DataGridView1_CellContentClick;
 
             dataGridView1.CellValueChanged += DataGridView1_CellValueChanged;
-
-            dataGridView1.CellValueChanged += DataGridView1_CellEndEdit;
 
             dataGridView1.CellEndEdit += DataGridView1_CellEndEdit;
 
@@ -133,11 +129,6 @@ namespace TODO
 
             dataGridView1.Columns.Add(optionsColumn);
 
-            dataGridView1.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
-
-            dataGridView1.SelectionMode = DataGridViewSelectionMode.CellSelect;
-
-            dataGridView1.MultiSelect = false;
         }
 
         private void DataGridView1_CellBeginEdit(object? sender, DataGridViewCellCancelEventArgs e)
@@ -158,23 +149,35 @@ namespace TODO
 
                     TODO? LoadedData = JsonSerializer.Deserialize<TODO>(json);
 
-                    if (LoadedData != null)
+                    if (LoadedData == null)
                     {
-                        todoData = LoadedData;
+                        throw new InvalidDataException("The save file does not contain valid TODO data.");
                     }
+
+                    todoData = LoadedData;
                 }
                 catch (Exception ex)
                 {
+                    dataLoadFailed = true;
+
+                    todoData = new TODO();
+
+                    dataGridView1.Enabled = false;
+                    btnAddTask.Enabled = false;
+
                     MessageBox.Show(
-                        "Could not load saved data:\n" + ex.Message,
+                        "Could not load saved data:\n" + ex.Message +
+                        "\n\nTo protect your existing data, saving has been disabled. " +
+                        "Please close the application and investigate the save file.",
                         "Loading Error",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
-                    todoData = new TODO();
                 }
             }
 
+            // Legacy data retained for compatibility with older save files.
             todoData.Days ??= new List<DayItem>();
+
             todoData.Tasks ??= new List<TaskItem>();
             todoData.settings ??= new AppSettings();
 
@@ -252,7 +255,7 @@ namespace TODO
 
         private void AddDayColumn(DateTime date)
         {
-            string datekey  = date.ToString("yyyy-MM-dd");
+            string datekey = date.ToString("yyyy-MM-dd");
 
             DataGridViewCheckBoxColumn daycolumn = new DataGridViewCheckBoxColumn();
 
@@ -268,26 +271,6 @@ namespace TODO
             int optionsIndex = dataGridView1.Columns["OptionsColumn"].Index;
 
             dataGridView1.Columns.Insert(optionsIndex, daycolumn);
-        }
-
-        private void AddDayColumn(DayItem day)
-        {
-            
-
-            DataGridViewCheckBoxColumn dayColumn = new DataGridViewCheckBoxColumn();
-
-            dayColumn.Name = day.Id;
-
-            dayColumn.HeaderText = day.Title;
-
-            dayColumn.Width = 80;
-
-            dayColumn.TrueValue = true;
-            dayColumn.FalseValue = false;
-
-            int optionsIndex = dataGridView1.Columns["OptionsColumn"].Index;
-
-            dataGridView1.Columns.Insert(optionsIndex, dayColumn);
         }
 
         private void btnAddTask_Click(object? sender, EventArgs e)
@@ -455,7 +438,7 @@ namespace TODO
 
         private void SaveData()
         {
-            if (isLoadingData)
+            if (isLoadingData || dataLoadFailed)
                 return;
 
             try
@@ -582,7 +565,7 @@ namespace TODO
             }
         }
 
-        private void DataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        private void DataGridView1_CellContentClick(object? sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0)
                 return;
@@ -591,7 +574,10 @@ namespace TODO
                 return;
 
             FinishTaskEditing(false);
-            selectedTaskRow = e.RowIndex;
+            selectedTaskMenuId = dataGridView1.Rows[e.RowIndex].Tag as string;
+
+            if (string.IsNullOrEmpty(selectedTaskMenuId))
+                return;
 
             Rectangle cellRectangle = dataGridView1.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, true);
 
@@ -600,25 +586,38 @@ namespace TODO
 
         private void DeleteTask_Click(object? sender, EventArgs e)
         {
-            if (selectedTaskRow >= 0 &&
-                selectedTaskRow < dataGridView1.Rows.Count)
-            {
-                dataGridView1.Rows.RemoveAt(selectedTaskRow);
+            string? taskId = selectedTaskMenuId;
 
-                selectedTaskRow = -1;
+            selectedTaskMenuId = null;
 
-                SaveData();
-            }
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            int rowIndex = FindTaskRowIndex(taskId);
+
+            if (rowIndex < 0)
+                return;
+
+            dataGridView1.Rows.RemoveAt(rowIndex);
+
+            SaveData();
         }
 
         private void RenameTask_Click(Object? sender, EventArgs e)
         {
-            if (selectedTaskRow < 0 || selectedTaskRow >= dataGridView1.Rows.Count)
-            {
-                return;
-            }
+            string? taskId = selectedTaskMenuId;
 
-            BeginTaksNameEdit(selectedTaskRow);
+            selectedTaskMenuId = null;
+
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            int rowIndex = FindTaskRowIndex(taskId);
+
+            if (rowIndex < 0)
+                return;
+
+            BeginTaksNameEdit(rowIndex);
         }
 
         private void FinishTaskEditing(bool clearSelection)
@@ -664,92 +663,19 @@ namespace TODO
             }
         }
 
-        private void BtnAddDay_Click(object? sender, EventArgs e)
+        private int FindTaskRowIndex(string taskId)
         {
-            string title = AskForColumnTitle(DateTime.Today.ToString("M/d"));
-
-            if (string.IsNullOrWhiteSpace(title))
-                return;
-
-            DayItem newDay = new DayItem
+            for (int i = 0; i < dataGridView1.Rows.Count; i++)
             {
-                Title = title,
-            };
+                DataGridViewRow row = dataGridView1.Rows[i];
 
-            todoData.Days.Add(newDay);
-
-            isLoadingData = true;
-
-            try
-            {
-                AddDayColumn(newDay);
-
-                foreach(DataGridViewRow row in dataGridView1.Rows)
+                if (row.Tag is string rowTaskId && rowTaskId == taskId)
                 {
-                    row.Cells[newDay.Id].Value = false;
+                    return i;
                 }
             }
-            finally
-            {
-                isLoadingData = false;
-            }
-
-            SaveData();
+            return -1;
         }
-
-        private string AskForColumnTitle(string defaultText)
-        {
-            Form prompt = new Form();
-
-            prompt.Text = "Add a new day";
-            prompt.Width = 300;
-            prompt.Height = 140;
-            prompt.FormBorderStyle = FormBorderStyle.FixedDialog;
-            prompt.StartPosition = FormStartPosition.CenterScreen;
-            prompt.MinimizeBox = false;
-            prompt.MaximizeBox = false;
-
-            TextBox input = new TextBox();
-            input.Left = 12;
-            input.Top = 12;
-            input.Width = 260;
-            input.Text = defaultText;
-
-            Button addButton = new Button();
-            addButton.Text = "Add";
-            addButton.Left = 112;
-            addButton.Top = 48;
-            addButton.Width = 75;
-            addButton.DialogResult = DialogResult.OK;
-
-            Button cancelbutton = new Button();
-            cancelbutton.Text = "Cancel";
-            cancelbutton.Left = 197;
-            cancelbutton.Top = 48;
-            cancelbutton.Width = 75;
-            cancelbutton.DialogResult = DialogResult.Cancel;
-
-            prompt.Controls.Add(input);
-            prompt.Controls.Add(addButton);
-            prompt.Controls.Add(cancelbutton);
-
-            prompt.AcceptButton = addButton;
-            prompt.CancelButton = cancelbutton;
-
-            string result = "";
-
-
-
-            if (prompt.ShowDialog(this) == DialogResult.OK)
-            {
-                result = input.Text.Trim();
-            }
-
-            prompt.Dispose();
-
-            return result;
-        }
-
 
         private void Form1_Load(object sender, EventArgs e)
         {
@@ -759,6 +685,9 @@ namespace TODO
         private void Form1_FormClosing(
     object? sender, FormClosingEventArgs e)
         {
+            if (dataLoadFailed)
+                return;
+
             dataGridView1.EndEdit();
 
             SaveData();
