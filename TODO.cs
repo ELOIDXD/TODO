@@ -5,7 +5,7 @@ namespace TODO
 {
     internal class TODO
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = 2;
 
         public List<DayItem> Days { get; set; } = new List<DayItem>();
 

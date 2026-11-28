@@ -1,8 +1,6 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Drawing;
-using System.Text.Json;
 using System.Windows.Forms;
 using System.Collections.Generic;
 
@@ -31,11 +29,17 @@ namespace TODO
 
         private bool allowTaskNameEdit = false;
 
+        private readonly TaskManager taskManager = new TaskManager();
 
-        private readonly string saveFilePatch =
-            Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData), "TODO", "todo-data.json");
+        private readonly DateManager dateManager = new DateManager();
+
+        private readonly SaveManager saveManager =
+            new SaveManager(
+                Path.Combine(
+                    Environment.GetFolderPath(
+                        Environment.SpecialFolder.LocalApplicationData),
+                    "TODO",
+                    "todo-data.json"));
         public Form1()
         {
             InitializeComponent();
@@ -141,52 +145,65 @@ namespace TODO
 
         private void LoadData()
         {
-            if(File.Exists(saveFilePatch))
+            try
             {
-                try
-                {
-                    string json = File.ReadAllText(saveFilePatch);
+                todoData = saveManager.Load();
+            }
+            catch (Exception ex)
+            {
+                dataLoadFailed = true;
 
-                    TODO? LoadedData = JsonSerializer.Deserialize<TODO>(json);
+                todoData = new TODO();
 
-                    if (LoadedData == null)
-                    {
-                        throw new InvalidDataException("The save file does not contain valid TODO data.");
-                    }
+                dataGridView1.Enabled = false;
+                btnAddTask.Enabled = false;
 
-                    todoData = LoadedData;
-                }
-                catch (Exception ex)
-                {
-                    dataLoadFailed = true;
-
-                    todoData = new TODO();
-
-                    dataGridView1.Enabled = false;
-                    btnAddTask.Enabled = false;
-
-                    MessageBox.Show(
-                        "Could not load saved data:\n" + ex.Message +
-                        "\n\nTo protect your existing data, saving has been disabled. " +
-                        "Please close the application and investigate the save file.",
-                        "Loading Error",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-                }
+                MessageBox.Show(
+                    "Could not load saved data:\n" + ex.Message +
+                    "\n\nSaving has been disabled to protect your existing data." +
+                    "\n\nA previous save may be available here :\n" +
+                    saveManager.BackupFilePath,
+                    "Loading Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
             }
 
-            // Legacy data retained for compatibility with older save files.
             todoData.Days ??= new List<DayItem>();
-
             todoData.Tasks ??= new List<TaskItem>();
             todoData.settings ??= new AppSettings();
 
             foreach (TaskItem task in todoData.Tasks)
             {
-                task.CompletedDays??= new Dictionary<string, bool>();
+                task.CompletedDays ??= new Dictionary<string, bool>();
             }
 
-           
+            bool migrated =
+    dateManager.MigrateLegacyPersianDateKeys(todoData);
+
+            if (migrated)
+            {
+                try
+                {
+                    // Immediately save the migrated data.
+                    saveManager.Save(todoData);
+
+                    MessageBox.Show(
+                        "Your previous completion history has been converted successfully.",
+                        "Data Migration",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        "Your date history was converted in memory, " +
+                        "but the updated save could not be written:\n" + ex.Message,
+                        "Migration Save Warning",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+            }
         }
 
         private void DataGridView1_Leave(object? sender, EventArgs e)
@@ -206,18 +223,18 @@ namespace TODO
                 dataGridView1.Rows.Clear();
                 for (int i = dataGridView1.Columns.Count -1; i >= 0; i--)
                 {
-                    if (dataGridView1.Columns[i].Name.StartsWith("Day_"))
+                    if (dateManager.IsDateColumn(
+                        dataGridView1.Columns[i].Name))
                     {
                         dataGridView1.Columns.RemoveAt(i);
                     }
                 }
 
                 DateTime today = DateTime.Today;
-                DateTime firstday = today.AddDays(-6);
 
-                for (DateTime date = firstday; date <= today; date = date.AddDays(1))
+                foreach (DateTime date in dateManager.GetVisibleDates(today))
                 {
-                    AddDayColumn(date);
+                    AddDayColumn(date, today);
                 }
 
                 foreach (TaskItem task in todoData.Tasks)
@@ -231,9 +248,10 @@ namespace TODO
 
                     foreach (DataGridViewColumn column in dataGridView1.Columns)
                     {
-                        if (column is DataGridViewCheckBoxColumn)
+                        if (column is DataGridViewCheckBoxColumn && dateManager.TryGetDateFromColumnName(
+                            column.Name, out DateTime date))
                         {
-                            string datakey = column.Name.Substring("Day_".Length);
+                            string datakey = dateManager.GetDateKey(date);
 
                             bool completed = false;
 
@@ -253,42 +271,46 @@ namespace TODO
             }
         }
 
-        private void AddDayColumn(DateTime date)
+        private void AddDayColumn(DateTime date, DateTime today)
         {
-            string datekey = date.ToString("yyyy-MM-dd");
+            DataGridViewCheckBoxColumn dayColumn =
+                new DataGridViewCheckBoxColumn();
 
-            DataGridViewCheckBoxColumn daycolumn = new DataGridViewCheckBoxColumn();
+            dayColumn.Name = dateManager.GetColumnName(date);
+            dayColumn.HeaderText = dateManager.GetHeaderText(date);
+            dayColumn.Width = 80;
 
-            daycolumn.Name = "Day_" + datekey;
-            daycolumn.HeaderText = date.ToString("M/d");
-            daycolumn.Width = 80;
+            dayColumn.ReadOnly =
+                !dateManager.IsEditable(date, today);
 
-            daycolumn.ReadOnly = date.Date != DateTime.Today;
+            dayColumn.TrueValue = true;
+            dayColumn.FalseValue = false;
 
-            daycolumn.TrueValue = true;
-            daycolumn.FalseValue = false;
+            int optionsIndex =
+                dataGridView1.Columns["OptionsColumn"].Index;
 
-            int optionsIndex = dataGridView1.Columns["OptionsColumn"].Index;
-
-            dataGridView1.Columns.Insert(optionsIndex, daycolumn);
+            dataGridView1.Columns.Insert(optionsIndex, dayColumn);
         }
 
         private void btnAddTask_Click(object? sender, EventArgs e)
         {
+            TaskItem newTask = taskManager.CreateTask();
+
+            todoData.Tasks.Add(newTask);
+
+            int rowIndex;
 
             isLoadingData = true;
 
-            int rowIndex;
-            
             try
             {
                 rowIndex = dataGridView1.Rows.Add();
 
                 DataGridViewRow newRow = dataGridView1.Rows[rowIndex];
 
-                newRow.Tag = Guid.NewGuid().ToString("N");
+                newRow.Tag = newTask.Id;
 
-                newRow.Cells["TaskColumn"].Value = "New Task";
+                newRow.Cells["TaskColumn"].Value = newTask.Name;
 
                 foreach (DataGridViewColumn column in dataGridView1.Columns)
                 {
@@ -305,7 +327,7 @@ namespace TODO
 
             SaveData();
 
-            BeginTaksNameEdit(rowIndex);
+            BeginTaksNameEdit(newTask.Id);
         }
 
         private void DataGridView1_EdittingControlShowing(object? sender, DataGridViewEditingControlShowingEventArgs e)
@@ -328,26 +350,40 @@ namespace TODO
             }
         }
 
-        private void BeginTaksNameEdit(int rowIndex)
+        private void BeginTaksNameEdit(string taskId)
         {
-            if (rowIndex < 0 || rowIndex >= dataGridView1.Rows.Count)
+
+            if (string.IsNullOrWhiteSpace(taskId))
                 return;
 
-            dataGridView1.CurrentCell = dataGridView1.Rows[rowIndex].Cells["TaskColumn"];
+            // Find the task's current position in the grid.
+            int rowIndex = FindTaskRowIndex(taskId);
+
+            if (rowIndex < 0)
+                return;
+
+            dataGridView1.CurrentCell =
+                dataGridView1.Rows[rowIndex].Cells["TaskColumn"];
 
             dataGridView1.Focus();
 
             allowTaskNameEdit = true;
 
+            bool editStarted;
+
             try
             {
-                dataGridView1.BeginEdit(true);
+                editStarted = dataGridView1.BeginEdit(true);
             }
             finally
             {
                 allowTaskNameEdit = false;
             }
 
+            if (!editStarted)
+                return;
+
+            // Select the entire task name.
             if (dataGridView1.EditingControl is TextBox textBox)
             {
                 textBox.SelectAll();
@@ -391,7 +427,7 @@ namespace TODO
             dataGridView1.EndEdit();
             SaveData();
 
-            TaskItem? task = todoData.Tasks.FirstOrDefault(t => t.Id == taskId);
+            TaskItem? task = taskManager.FindTask(todoData, taskId);
 
             if (task == null)
                 return;
@@ -456,14 +492,11 @@ namespace TODO
                     row.Tag = taskId;
 
                     TaskItem? task =
-                        todoData.Tasks.FirstOrDefault(t => t.Id == taskId);
+                        taskManager.FindTask(todoData, taskId);
 
                     if (task == null)
                     {
-                        task = new TaskItem
-                        {
-                            Id = taskId
-                        };
+                        task = taskManager.CreateTask(taskId);
                     }
 
                     task.Name =
@@ -473,10 +506,12 @@ namespace TODO
 
                     foreach (DataGridViewColumn column in dataGridView1.Columns)
                     {
-                        if (column is DataGridViewCheckBoxColumn)
+                        if (column is DataGridViewCheckBoxColumn &&
+                            dateManager.TryGetDateFromColumnName(
+                                column.Name, out DateTime date))
                         {
                             string dateKey =
-                                column.Name.Substring("Day_".Length);
+                                dateManager.GetDateKey(date);
 
                             object? cellValue = row.Cells[column.Index].Value;
 
@@ -493,21 +528,7 @@ namespace TODO
 
                 todoData.Tasks = updatedTasks;
 
-                string? directory = Path.GetDirectoryName(saveFilePatch);
-
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                string json = JsonSerializer.Serialize(
-                    todoData,
-                    new JsonSerializerOptions
-                    {
-                        WriteIndented = true
-                    });
-
-                File.WriteAllText(saveFilePatch, json);
+                saveManager.Save(todoData);
             }
             catch (Exception ex)
             {
@@ -598,6 +619,11 @@ namespace TODO
             if (rowIndex < 0)
                 return;
 
+            bool deleted = taskManager.DeleteTask(todoData, taskId);
+
+            if (!deleted)
+                return;
+
             dataGridView1.Rows.RemoveAt(rowIndex);
 
             SaveData();
@@ -612,12 +638,7 @@ namespace TODO
             if (string.IsNullOrEmpty(taskId))
                 return;
 
-            int rowIndex = FindTaskRowIndex(taskId);
-
-            if (rowIndex < 0)
-                return;
-
-            BeginTaksNameEdit(rowIndex);
+            BeginTaksNameEdit(taskId);
         }
 
         private void FinishTaskEditing(bool clearSelection)
