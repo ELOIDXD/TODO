@@ -25,6 +25,16 @@ namespace TODO
 
         private Label taskDetailstitle = new Label();
 
+        private Button taskDetailsOptionsButton = new Button();
+
+        private TextBox taskDetailsNameEditor = new TextBox();
+
+        private Label taskStartDateLabel = new Label();
+
+        private Label taskDescriptionLabel = new Label();
+
+        private TextBox taskDescriptionTextBox = new TextBox();
+
         private string? selectedTaskId = null;
 
         private bool allowTaskNameEdit = false;
@@ -40,9 +50,16 @@ namespace TODO
                         Environment.SpecialFolder.LocalApplicationData),
                     "TODO",
                     "todo-data.json"));
+
+        private readonly StatusStrip versionStatusStrip = new StatusStrip();
+
+        private readonly ToolStripStatusLabel versionStatusLabel = 
+            new ToolStripStatusLabel();
         public Form1()
         {
             InitializeComponent();
+
+            ConfigureVersionDisplay();
 
             btnAddDay.Visible = false;
             btnAddDay.Enabled = false;
@@ -176,6 +193,7 @@ namespace TODO
             foreach (TaskItem task in todoData.Tasks)
             {
                 task.CompletedDays ??= new Dictionary<string, bool>();
+                task.Description ??= "";
             }
 
             bool migrated =
@@ -390,60 +408,261 @@ namespace TODO
             }
         }
 
+        private void TaskDetailsOptionsButton_Click(
+    object? sender, EventArgs e)
+        {
+            if (string.IsNullOrEmpty(selectedTaskId))
+                return;
+
+            selectedTaskMenuId = selectedTaskId;
+
+            taskOptionsMenu.Show(
+                taskDetailsOptionsButton,
+                new Point(0, taskDetailsOptionsButton.Height));
+        }
+
+        private void BeginTaskDetailsNameEdit()
+        {
+            if (string.IsNullOrEmpty(selectedTaskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, selectedTaskId);
+
+            if (task == null)
+                return;
+
+            taskDetailsNameEditor.Text = task.Name;
+
+            taskDetailstitle.Visible = false;
+            taskDetailsNameEditor.Visible = true;
+
+            taskDetailsNameEditor.Focus();
+            taskDetailsNameEditor.SelectAll();
+        }
+
+        private void CommitTaskDetailsNameEdit()
+        {
+            if (!taskDetailsNameEditor.Visible)
+                return;
+
+            if (string.IsNullOrEmpty(selectedTaskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, selectedTaskId);
+
+            if (task == null)
+                return;
+
+            string newName = taskDetailsNameEditor.Text.Trim();
+
+            // Don't allow an empty task name.
+            if (!string.IsNullOrWhiteSpace(newName))
+            {
+                task.Name = newName;
+            }
+
+            taskDetailstitle.Text = task.Name;
+
+            // Also update the task name in the main grid.
+            int rowIndex = FindTaskRowIndex(task.Id);
+
+            if (rowIndex >= 0)
+            {
+                dataGridView1.Rows[rowIndex]
+                    .Cells["TaskColumn"].Value = task.Name;
+            }
+
+            taskDetailsNameEditor.Visible = false;
+            taskDetailstitle.Visible = true;
+
+            SaveData();
+        }
+
+        private void TaskDetailsNameEditor_KeyDown(
+    object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+
+                CommitTaskDetailsNameEdit();
+
+                taskDetailsPanel.Focus();
+            }
+
+            if (e.KeyCode == Keys.Escape)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+
+                taskDetailsNameEditor.Visible = false;
+                taskDetailstitle.Visible = true;
+            }
+        }
+
+        private void TaskDetailsNameEditor_Leave(
+    object? sender, EventArgs e)
+        {
+            CommitTaskDetailsNameEdit();
+        }
+
+        private void SaveTaskDetails()
+        {
+            if (string.IsNullOrEmpty(selectedTaskId))
+                return;
+
+            // Finish an active title edit first.
+            if (taskDetailsNameEditor.Visible)
+            {
+                CommitTaskDetailsNameEdit();
+            }
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, selectedTaskId);
+
+            if (task == null)
+                return;
+
+            task.Description = taskDescriptionTextBox.Text;
+
+            SaveData();
+        }
+
+        private void TaskDescriptionTextBox_Leave(
+    object? sender, EventArgs e)
+        {
+            SaveTaskDetails();
+        }
+
+
         private void ConfigureTaskDetailsView()
         {
             taskDetailsPanel.Dock = DockStyle.Fill;
             taskDetailsPanel.Visible = false;
             taskDetailsPanel.BackColor = this.BackColor;
+            taskDetailsPanel.AutoScroll = true;
+
             Button backButton = new Button();
 
             backButton.Text = "← Back to Tasks";
             backButton.AutoSize = true;
             backButton.Location = new Point(20, 20);
-
             backButton.Click += BtnBackToTask_Click;
+
+            taskDetailsOptionsButton.Text = "...";
+            taskDetailsOptionsButton.Size = new Size(45, 30);
+            taskDetailsOptionsButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            taskDetailsOptionsButton.Click +=
+                 TaskDetailsOptionsButton_Click;
 
             taskDetailstitle.AutoSize = true;
             taskDetailstitle.Font = new Font("Segoe UI", 18, FontStyle.Bold);
 
             taskDetailstitle.Location = new Point(20, 75);
+            //
 
-            Label informationLabel = new Label();
+            taskDescriptionTextBox.Font =
+                new Font("Segoe UI", 18, FontStyle.Bold);
 
-            informationLabel.Text = "Task information and statistic will appear here.";
+            taskDetailsNameEditor.Location = new Point(20, 75);
+            taskDetailsNameEditor.Width = 450;
+            taskDetailsNameEditor.Visible = false;
 
-            informationLabel.AutoSize = true;
-            informationLabel.Location = new Point(20, 125);
+            taskDetailsNameEditor.KeyDown +=
+                TaskDetailsNameEditor_KeyDown;
+
+            taskDetailsNameEditor.Leave +=
+                TaskDetailsNameEditor_Leave;
+
+            //
+
+            taskStartDateLabel.AutoSize = true;
+            taskStartDateLabel.Location = new Point(20, 130);
+            taskStartDateLabel.Font =
+                new Font("Segoe UI", 10, FontStyle.Regular);
+
+            //
+
+            taskDescriptionLabel.Text = "Description";
+            taskDescriptionLabel.AutoSize = true;
+            taskDescriptionLabel.Location = new Point(20, 180);
+            taskDescriptionLabel.Font =
+                new Font("Segoe UI", 11, FontStyle.Bold);
+
+            //
+
+            taskDescriptionTextBox.Location = new Point(20, 210);
+            taskDescriptionTextBox.Size = new Size(600, 180);
+            taskDescriptionTextBox.Multiline = true;
+            taskDescriptionTextBox.ScrollBars = ScrollBars.Vertical;
+            taskDescriptionTextBox.Anchor =
+                AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+
+            taskDescriptionTextBox.Leave +=
+                TaskDescriptionTextBox_Leave;
+
+            //
+
+            taskDetailsPanel.SizeChanged += (s, e) =>
+            {
+                taskDetailsOptionsButton.Left =
+                    taskDetailsPanel.ClientSize.Width -
+                    taskDetailsOptionsButton.Width - 20;
+
+                taskDescriptionTextBox.Width =
+                    Math.Max(200, taskDetailsPanel.ClientSize.Width - 40);
+            };
 
             taskDetailsPanel.Controls.Add(backButton);
+            taskDetailsPanel.Controls.Add(taskDetailsOptionsButton);
             taskDetailsPanel.Controls.Add(taskDetailstitle);
-            taskDetailsPanel.Controls.Add(informationLabel);
+            taskDetailsPanel.Controls.Add(taskDetailsNameEditor);
+            taskDetailsPanel.Controls.Add(taskStartDateLabel);
+            taskDetailsPanel.Controls.Add(taskDescriptionLabel);
+            taskDetailsPanel.Controls.Add(taskDescriptionTextBox);
 
-            this.Controls.Add(taskDetailsPanel);
+            Controls.Add(taskDetailsPanel);
         }
+
+       
 
         private void OpenTaskDetails(string taskId)
         {
             dataGridView1.EndEdit();
             SaveData();
 
-            TaskItem? task = taskManager.FindTask(todoData, taskId);
+            TaskItem? task =
+                taskManager.FindTask(todoData, taskId);
 
             if (task == null)
                 return;
 
             selectedTaskId = task.Id;
 
+            // Display the task name.
             taskDetailstitle.Text = task.Name;
+            taskDetailstitle.Visible = true;
+            taskDetailsNameEditor.Visible = false;
+
+            // Display its creation date.
+            taskStartDateLabel.Text = task.StartDate.HasValue
+                ? "Start date: " + task.StartDate.Value.ToString("D")
+                : "Start date: Not recorded";
+
+            // Display its description.
+            taskDescriptionTextBox.Text = task.Description ?? "";
 
             taskDetailsPanel.Visible = true;
             taskDetailsPanel.BringToFront();
-
-
         }
 
         private void BtnBackToTask_Click(object? sender, EventArgs e)
         {
+            SaveTaskDetails();
+
             taskDetailsPanel.Visible = false;
             selectedTaskId = null;
         }
@@ -619,12 +838,23 @@ namespace TODO
             if (rowIndex < 0)
                 return;
 
+            if (taskDetailsPanel.Visible && selectedTaskId == taskId)
+            {
+                SaveTaskDetails();
+            }
+
             bool deleted = taskManager.DeleteTask(todoData, taskId);
 
             if (!deleted)
                 return;
 
             dataGridView1.Rows.RemoveAt(rowIndex);
+
+            if (selectedTaskId == taskId)
+            {
+                taskDetailsPanel.Visible = false;
+                selectedTaskId = null;
+            }
 
             SaveData();
         }
@@ -638,7 +868,35 @@ namespace TODO
             if (string.IsNullOrEmpty(taskId))
                 return;
 
+            if (taskDetailsPanel.Visible && selectedTaskId == taskId)
+            {
+                BeginTaskDetailsNameEdit();
+                return;
+            }
+
             BeginTaksNameEdit(taskId);
+        }
+
+        private void ConfigureVersionDisplay()
+        {
+            versionStatusStrip.Dock = DockStyle.Bottom;
+
+            versionStatusStrip.SizingGrip = false;
+
+            versionStatusStrip.BackColor = SystemColors.Control;
+            versionStatusStrip.ForeColor = SystemColors.GrayText;
+
+            versionStatusLabel.Text = $"v{AppInfo.Version}";
+            versionStatusLabel.ForeColor = SystemColors.GrayText;
+
+            versionStatusLabel.Spring = true;
+            versionStatusLabel.TextAlign = ContentAlignment.MiddleLeft;
+
+            versionStatusStrip.Items.Add(versionStatusLabel);
+
+            Controls.Add(versionStatusStrip);
+
+            versionStatusStrip.BringToFront();
         }
 
         private void FinishTaskEditing(bool clearSelection)
@@ -708,6 +966,11 @@ namespace TODO
         {
             if (dataLoadFailed)
                 return;
+
+            if (taskDetailsPanel.Visible)
+            {
+                SaveTaskDetails();
+            }
 
             dataGridView1.EndEdit();
 

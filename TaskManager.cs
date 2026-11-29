@@ -12,7 +12,9 @@ namespace TODO
             {
                 Id = Guid.NewGuid().ToString("N"),
                 Name = "New Task",
-                CompletedDays = new Dictionary<string, bool>()
+                CompletedDays = new Dictionary<string, bool>(),
+                Description = "",
+                StartDate = DateTime.Today
             };
         }
 
@@ -27,7 +29,9 @@ namespace TODO
             {
                 Id = id,
                 Name = "New Task",
-                CompletedDays = new Dictionary<string, bool>()
+                CompletedDays = new Dictionary<string, bool>(),
+                Description = "",
+                StartDate = DateTime.Today
             };
 
         }

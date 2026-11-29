@@ -5,7 +5,7 @@ namespace TODO
 {
     internal class TODO
     {
-        public int Version { get; set; } = 2;
+        public int Version { get; set; } = 3;
 
         public List<DayItem> Days { get; set; } = new List<DayItem>();
 
@@ -28,6 +28,10 @@ namespace TODO
         public string Name { get; set; } = "";
 
         public Dictionary<string, bool> CompletedDays { get; set; } = new Dictionary<string, bool>();
+
+        public string Description { get; set; } = "";
+
+        public DateTime? StartDate { get; set; }
     }
 
     public class AppSettings
