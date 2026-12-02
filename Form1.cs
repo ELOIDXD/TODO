@@ -43,6 +43,29 @@ namespace TODO
 
         private readonly DateManager dateManager = new DateManager();
 
+        private readonly StatisticsManager statisticsmanager;
+        // statistic controls
+        private Label taskStatsHeadingLabel = new Label();
+
+        private Label taskStatsCountLabel = new Label();
+
+        private Label taskStatsRateLabel = new Label();
+
+        private Panel taskStatsBarPanel = new Panel();
+
+        private Panel taskStatsCompletedSegment = new Panel();
+
+        private Panel taskStatsMissedSegment = new Panel();
+
+        private Label taskStatsCompletedLegend = new Label();
+
+        private Label taskStatsMissedLegend = new Label();
+
+        private Label taskStatsMessageLabel = new Label();
+
+        private TaskStatistics? currentTaskStatistics = null;
+
+
         private readonly SaveManager saveManager =
             new SaveManager(
                 Path.Combine(
@@ -58,6 +81,8 @@ namespace TODO
         public Form1()
         {
             InitializeComponent();
+
+            statisticsmanager = new StatisticsManager(dateManager);
 
             ConfigureVersionDisplay();
 
@@ -606,6 +631,46 @@ namespace TODO
 
             //
 
+            taskStatsHeadingLabel.Text = "Completion history";
+            taskStatsHeadingLabel.AutoSize = true;
+            taskStatsHeadingLabel.Location = new Point(20, 240);
+            taskStatsHeadingLabel.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+
+            taskStatsCountLabel.AutoSize = true;
+            taskStatsCountLabel.Location = new Point(20, 450);
+            taskStatsCountLabel.Font = new Font("Segoe UI", 12, FontStyle.Bold);
+
+            taskStatsRateLabel.AutoSize = true;
+            taskStatsRateLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            taskStatsRateLabel.Location = new Point(520, 450);
+            taskStatsRateLabel.Font = new Font("Segoe UI", 12, FontStyle.Bold);
+
+            taskStatsBarPanel.Location = new Point(20, 485);
+            taskStatsBarPanel.Size = new Size(600, 20);
+            taskStatsBarPanel.BackColor = SystemColors.ControlLight;
+            taskStatsBarPanel.BorderStyle = BorderStyle.FixedSingle;
+
+            taskStatsCompletedSegment.BackColor = Color.SeaGreen;
+
+            taskStatsMissedSegment.BackColor = Color.Gray;
+
+            taskStatsBarPanel.Controls.Add(taskStatsCompletedSegment);
+            taskStatsBarPanel.Controls.Add(taskStatsMissedSegment);
+
+            taskStatsCompletedLegend.AutoSize = true;
+            taskStatsCompletedLegend.Location = new Point(20, 515);
+            taskStatsCompletedLegend.ForeColor = Color.SeaGreen;
+
+            taskStatsMissedLegend.AutoSize = true;
+            taskStatsMissedLegend.Location = new Point(200, 515);
+            taskStatsMissedLegend.ForeColor = Color.Gray;
+
+            taskStatsMessageLabel.AutoSize = true;
+            taskStatsMessageLabel.Location = new Point(20, 545);
+            taskStatsMessageLabel.ForeColor = SystemColors.GrayText;
+
+            //
+
             taskDetailsPanel.SizeChanged += (s, e) =>
             {
                 taskDetailsOptionsButton.Left =
@@ -614,6 +679,11 @@ namespace TODO
 
                 taskDescriptionTextBox.Width =
                     Math.Max(200, taskDetailsPanel.ClientSize.Width - 40);
+
+                taskStatsBarPanel.Width =
+                    Math.Max(100, taskDetailsPanel.ClientSize.Width - 40);
+
+                RefreshTaskStatisticsBar();
             };
 
             taskDetailsPanel.Controls.Add(backButton);
@@ -624,7 +694,87 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskDescriptionLabel);
             taskDetailsPanel.Controls.Add(taskDescriptionTextBox);
 
+            taskDetailsPanel.Controls.Add(taskStatsHeadingLabel);
+            taskDetailsPanel.Controls.Add(taskStatsCountLabel);
+            taskDetailsPanel.Controls.Add(taskStatsRateLabel);
+            taskDetailsPanel.Controls.Add(taskStatsBarPanel);
+            taskDetailsPanel.Controls.Add(taskStatsCompletedLegend);
+            taskDetailsPanel.Controls.Add(taskStatsMissedLegend);
+            taskDetailsPanel.Controls.Add(taskStatsMessageLabel);
+
             Controls.Add(taskDetailsPanel);
+        }
+
+        private void UpdateTaskStatistics(TaskStatistics stats)
+        {
+            currentTaskStatistics = stats;
+
+            if (!stats.HasStartDate)
+            {
+                taskStatsCountLabel.Text = "Statistics unavailable";
+                taskStatsRateLabel.Text = "-";
+
+                taskStatsCompletedLegend.Text = "";
+                taskStatsMissedLegend.Text = "";
+
+                taskStatsMessageLabel.Text =
+                    "The creation date of this task has not been recorded.";
+            }
+            else
+            {
+                taskStatsCountLabel.Text =
+                    $"{stats.CompletedDays} / {stats.TotalElapsedDays} days";
+
+                taskStatsRateLabel.Text =
+                    stats.CompletionRate.HasValue
+                        ? $"{stats.CompletionRate.Value:0.#}%"
+                        : "-";
+
+                taskStatsCompletedLegend.Text =
+                    $"{stats.CompletedDays} completed";
+
+                taskStatsMissedLegend.Text =
+                    $"{stats.MissedDays} not completed";
+
+                taskStatsMessageLabel.Text =
+                    stats.TotalElapsedDays == 0
+                        ? "No fully elapsed days yet."
+                        : "Today's completion is not included.";
+            }
+
+            RefreshTaskStatisticsBar();
+        }
+
+        private void RefreshTaskStatisticsBar()
+        {
+            if (currentTaskStatistics == null ||
+                !currentTaskStatistics.HasStartDate ||
+                currentTaskStatistics.TotalElapsedDays == 0)
+            {
+                taskStatsCompletedSegment.Width = 0;
+                taskStatsMissedSegment.Width = 0;
+                return;
+            }
+
+            int totalWidth = taskStatsBarPanel.ClientSize.Width;
+            int totalDays = currentTaskStatistics.TotalElapsedDays;
+            int completedDays = currentTaskStatistics.CompletedDays;
+
+            int completedWidth = (int)Math.Round(
+                (double)completedDays / totalDays * totalWidth);
+
+            completedWidth = Math.Clamp(completedWidth, 0, totalWidth);
+
+            int missedWidth = totalWidth - completedWidth;
+
+            taskStatsCompletedSegment.Location = new Point(0, 0);
+            taskStatsCompletedSegment.Size = new Size(completedWidth, taskStatsBarPanel.ClientSize.Height);
+
+            taskStatsMissedSegment.Location =
+                new Point(completedWidth, 0);
+
+            taskStatsMissedSegment.Size =
+                new Size(missedWidth, taskStatsBarPanel.ClientSize.Height);
         }
 
        
@@ -654,6 +804,11 @@ namespace TODO
 
             // Display its description.
             taskDescriptionTextBox.Text = task.Description ?? "";
+            TaskStatistics statistics =
+                statisticsmanager.GetTaskStatistics(
+                    task,
+                    DateTime.Today);
+            UpdateTaskStatistics(statistics);
 
             taskDetailsPanel.Visible = true;
             taskDetailsPanel.BringToFront();
