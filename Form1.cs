@@ -44,6 +44,15 @@ namespace TODO
         private readonly DateManager dateManager = new DateManager();
 
         private readonly StatisticsManager statisticsmanager;
+
+        private readonly Panel mainToolbarPanel = new Panel();
+
+        private readonly Label mainPageHeadingLabel = new Label();
+
+        private readonly Button addDescriptionButton = new Button();
+
+        private bool isDescriptionExpanded = false;
+
         // statistic controls
         private Label taskStatsHeadingLabel = new Label();
 
@@ -84,12 +93,11 @@ namespace TODO
 
             statisticsmanager = new StatisticsManager(dateManager);
 
+            ConfigureGrid();
+
             ConfigureVersionDisplay();
 
-            btnAddDay.Visible = false;
-            btnAddDay.Enabled = false;
-
-            ConfigureGrid();
+            ConfigureMainPageLayout();
 
             LoadData();
 
@@ -128,53 +136,227 @@ namespace TODO
 
         public void ConfigureGrid()
         {
+            Color gridBackground = Color.White;
+            Color headerBackground = Color.FromArgb(232, 237, 243);
+            Color borderColor = Color.FromArgb(213, 220, 229);
+            Color textColor = Color.FromArgb(38, 52, 69);
+            Color selectionColor = Color.FromArgb(220, 235, 250);
+
             dataGridView1.Columns.Clear();
 
             dataGridView1.AllowUserToAddRows = false;
             dataGridView1.AllowUserToDeleteRows = false;
 
             dataGridView1.RowHeadersVisible = false;
-            dataGridView1.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            dataGridView1.AutoSizeColumnsMode =
+                DataGridViewAutoSizeColumnsMode.None;
 
+            dataGridView1.AutoSizeRowsMode =
+                DataGridViewAutoSizeRowsMode.None;
+
+            dataGridView1.SelectionMode =
+                DataGridViewSelectionMode.CellSelect;
+
+            dataGridView1.MultiSelect = false;
+
+            dataGridView1.EditMode =
+                DataGridViewEditMode.EditOnKeystrokeOrF2;
+
+            // Overall grid appearance.
+            dataGridView1.BackgroundColor = gridBackground;
+            dataGridView1.BorderStyle = BorderStyle.FixedSingle;
+            dataGridView1.CellBorderStyle = DataGridViewCellBorderStyle.Single;
+            dataGridView1.GridColor = borderColor;
+
+            dataGridView1.EnableHeadersVisualStyles = false;
+
+            dataGridView1.ColumnHeadersHeightSizeMode =
+                DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+
+            dataGridView1.ColumnHeadersHeight = 34;
+            dataGridView1.RowTemplate.Height = 30;
+
+            // Column headers.
+            dataGridView1.ColumnHeadersDefaultCellStyle.BackColor =
+                headerBackground;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.ForeColor =
+                textColor;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.Font =
+                new Font("Segoe UI", 9, FontStyle.Bold);
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.SelectionBackColor =
+                headerBackground;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.SelectionForeColor =
+                textColor;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.Padding =
+                new Padding(6, 0, 6, 0);
+
+            // Normal cells.
+            dataGridView1.DefaultCellStyle.BackColor = gridBackground;
+            dataGridView1.DefaultCellStyle.ForeColor = textColor;
+
+            dataGridView1.DefaultCellStyle.SelectionBackColor =
+                selectionColor;
+
+            dataGridView1.DefaultCellStyle.SelectionForeColor =
+                textColor;
+
+            dataGridView1.DefaultCellStyle.Font =
+                new Font("Segoe UI", 9);
+
+            dataGridView1.DefaultCellStyle.Padding =
+                new Padding(5, 0, 5, 0);
+
+            // Alternating rows.
+            dataGridView1.AlternatingRowsDefaultCellStyle.BackColor =
+                Color.FromArgb(248, 250, 252);
+
+            // Task column.
             DataGridViewTextBoxColumn taskColumn =
                 new DataGridViewTextBoxColumn();
 
             taskColumn.Name = "TaskColumn";
-
             taskColumn.HeaderText = "Task";
-
-            taskColumn.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            taskColumn.AutoSizeMode =
+                DataGridViewAutoSizeColumnMode.Fill;
 
             taskColumn.MinimumWidth = 180;
+            taskColumn.SortMode =
+                DataGridViewColumnSortMode.NotSortable;
 
             dataGridView1.Columns.Add(taskColumn);
 
-            
-
-            DataGridViewButtonColumn optionsColumn = new DataGridViewButtonColumn();
-
-            optionsColumn.Name = "OptionsColumn";
-            optionsColumn.HeaderText = "";
-            optionsColumn.Text = "...";
-            optionsColumn.UseColumnTextForButtonValue = true;
-            optionsColumn.Width = 45;
-            optionsColumn.SortMode = DataGridViewColumnSortMode.NotSortable;
-
-            
             // Options column.
-            DataGridViewButtonColumn OptionsColumn =
+            DataGridViewButtonColumn optionsColumn =
                 new DataGridViewButtonColumn();
 
             optionsColumn.Name = "OptionsColumn";
             optionsColumn.HeaderText = "";
             optionsColumn.Text = "...";
             optionsColumn.UseColumnTextForButtonValue = true;
-            optionsColumn.Width = 45;
+            optionsColumn.Width = 48;
             optionsColumn.SortMode =
                 DataGridViewColumnSortMode.NotSortable;
 
+            optionsColumn.FlatStyle = FlatStyle.Flat;
+            optionsColumn.DefaultCellStyle.BackColor = gridBackground;
+            optionsColumn.DefaultCellStyle.ForeColor = textColor;
+            optionsColumn.DefaultCellStyle.Alignment =
+                DataGridViewContentAlignment.MiddleCenter;
+
             dataGridView1.Columns.Add(optionsColumn);
 
+        }
+
+        private void ConfigureMainPageLayout()
+        {
+            Color appBackground = Color.FromArgb(243, 245, 248);
+            Color toolbarBackground = Color.FromArgb(232, 237, 243);
+            Color textColor = Color.FromArgb(38, 52, 69);
+            Color secondaryColor = Color.FromArgb(104, 119, 138);
+            Color borderColor = Color.FromArgb(213, 220, 229);
+
+            // Main window.
+            Text = "TODO";
+            BackColor = appBackground;
+            MinimumSize = new Size(700, 400);
+
+            // Remove the obsolete Add Day control.
+            Controls.Remove(btnAddDay);
+            btnAddDay.Dispose();
+
+            // Toolbar.
+            mainToolbarPanel.Location = new Point(12, 8);
+            mainToolbarPanel.Size =
+                new Size(ClientSize.Width - 24, 42);
+
+            mainToolbarPanel.Anchor =
+                AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+
+            mainToolbarPanel.BackColor = toolbarBackground;
+
+            // Toolbar heading.
+            mainPageHeadingLabel.Text = "Tasks";
+            mainPageHeadingLabel.AutoSize = true;
+            mainPageHeadingLabel.Location = new Point(12, 12);
+
+            mainPageHeadingLabel.Font =
+                new Font("Segoe UI", 11, FontStyle.Bold);
+
+            mainPageHeadingLabel.ForeColor = textColor;
+
+            // Move Add Task into the toolbar.
+            Controls.Remove(btnAddTask);
+
+            btnAddTask.Size = new Size(108, 30);
+            btnAddTask.Location = new Point(
+                mainToolbarPanel.ClientSize.Width - 116, 6);
+
+            btnAddTask.Anchor =
+                AnchorStyles.Top | AnchorStyles.Right;
+
+            btnAddTask.Text = "+ Add Task";
+            btnAddTask.FlatStyle = FlatStyle.Flat;
+            btnAddTask.UseVisualStyleBackColor = false;
+            btnAddTask.BackColor = Color.White;
+            btnAddTask.ForeColor = textColor;
+            btnAddTask.Cursor = Cursors.Hand;
+
+            btnAddTask.FlatAppearance.BorderColor = borderColor;
+            btnAddTask.FlatAppearance.BorderSize = 1;
+
+            mainToolbarPanel.Controls.Add(mainPageHeadingLabel);
+            mainToolbarPanel.Controls.Add(btnAddTask);
+
+            Controls.Add(mainToolbarPanel);
+            mainToolbarPanel.BringToFront();
+
+            // Main task grid.
+            dataGridView1.Location =
+                new Point(12, mainToolbarPanel.Bottom + 8);
+
+            dataGridView1.Anchor =
+                AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+
+            dataGridView1.Width = ClientSize.Width - 24;
+
+            // Unified footer appearance.
+            versionStatusStrip.BackColor = appBackground;
+            versionStatusStrip.ForeColor = secondaryColor;
+            versionStatusStrip.Padding = new Padding(10, 0, 0, 0);
+
+            versionStatusLabel.ForeColor = secondaryColor;
+
+            // Recalculate the grid whenever its contents or the window changes.
+            dataGridView1.RowsAdded +=
+                (s, e) => UpdateTaskGridHeight();
+
+            dataGridView1.RowsRemoved +=
+                (s, e) => UpdateTaskGridHeight();
+
+            Resize += (s, e) => UpdateTaskGridHeight();
+
+            UpdateTaskGridHeight();
+        }
+
+        private void UpdateTaskGridHeight()
+        {
+            int rowHeight = dataGridView1.Rows.GetRowsHeight(DataGridViewElementStates.Visible);
+
+            int desiredHeight = dataGridView1.ColumnHeadersHeight + rowHeight + 2;
+
+            int availableHeight = ClientSize.Height - dataGridView1.Top - versionStatusStrip.Height - 12;
+
+            availableHeight = Math.Max(
+                dataGridView1.ColumnHeadersHeight + 2,
+                availableHeight);
+
+            dataGridView1.Height =
+                Math.Max(desiredHeight, availableHeight);
         }
 
         private void DataGridView1_CellBeginEdit(object? sender, DataGridViewCellCancelEventArgs e)
@@ -490,6 +672,11 @@ namespace TODO
 
             taskDetailstitle.Text = task.Name;
 
+            if (taskDetailsPanel.Visible)
+            {
+                Text = $"TODO / {task.Name}";
+            }
+
             // Also update the task name in the main grid.
             int rowIndex = FindTaskRowIndex(task.Id);
 
@@ -553,7 +740,16 @@ namespace TODO
 
             task.Description = taskDescriptionTextBox.Text;
 
+            isDescriptionExpanded =
+                !string.IsNullOrWhiteSpace(task.Description);
+
+            taskDescriptionLabel.Visible = isDescriptionExpanded;
+            taskDescriptionTextBox.Visible = isDescriptionExpanded;
+            addDescriptionButton.Visible = !isDescriptionExpanded;
+
             SaveData();
+
+            LayoutTaskDetailsControls();
         }
 
         private void TaskDescriptionTextBox_Leave(
@@ -570,29 +766,33 @@ namespace TODO
             taskDetailsPanel.BackColor = this.BackColor;
             taskDetailsPanel.AutoScroll = true;
 
+            Color textColor = Color.FromArgb(38, 52, 69);
+            Color secondaryColor = Color.FromArgb(104, 119, 138);
+            Color accentColor = Color.FromArgb(39, 139, 92);
+            Color borderColor = Color.FromArgb(213, 220, 229);
+
+            // Back button.
             Button backButton = new Button();
 
             backButton.Text = "← Back to Tasks";
-            backButton.AutoSize = true;
-            backButton.Location = new Point(20, 20);
+            backButton.Size = new Size(130, 32);
+            backButton.Location = new Point(20, 16);
             backButton.Click += BtnBackToTask_Click;
 
+            // Options button.
             taskDetailsOptionsButton.Text = "...";
-            taskDetailsOptionsButton.Size = new Size(45, 30);
-            taskDetailsOptionsButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            taskDetailsOptionsButton.Click +=
-                 TaskDetailsOptionsButton_Click;
+            taskDetailsOptionsButton.Size = new Size(45, 32);
+            taskDetailsOptionsButton.Click += TaskDetailsOptionsButton_Click;
 
+            // Task title.
             taskDetailstitle.AutoSize = true;
-            taskDetailstitle.Font = new Font("Segoe UI", 18, FontStyle.Bold);
-
-            taskDetailstitle.Location = new Point(20, 75);
-            //
-
-            taskDescriptionTextBox.Font =
+            taskDetailstitle.Font =
                 new Font("Segoe UI", 18, FontStyle.Bold);
+            taskDetailstitle.ForeColor = textColor;
 
-            taskDetailsNameEditor.Location = new Point(20, 75);
+            // Task title editor.
+            taskDetailsNameEditor.Font =
+                new Font("Segoe UI", 18, FontStyle.Bold);
             taskDetailsNameEditor.Width = 450;
             taskDetailsNameEditor.Visible = false;
 
@@ -602,99 +802,105 @@ namespace TODO
             taskDetailsNameEditor.Leave +=
                 TaskDetailsNameEditor_Leave;
 
-            //
+            // Add description button.
+            addDescriptionButton.Text = "+ Add description";
+            addDescriptionButton.AutoSize = true;
+            addDescriptionButton.FlatStyle = FlatStyle.Flat;
+            addDescriptionButton.FlatAppearance.BorderSize = 0;
+            addDescriptionButton.BackColor = taskDetailsPanel.BackColor;
+            addDescriptionButton.ForeColor = Color.FromArgb(35, 105, 170);
+            addDescriptionButton.Cursor = Cursors.Hand;
 
-            taskStartDateLabel.AutoSize = true;
-            taskStartDateLabel.Location = new Point(20, 130);
-            taskStartDateLabel.Font =
-                new Font("Segoe UI", 10, FontStyle.Regular);
+            addDescriptionButton.Click += AddDescriptionButton_Click;
 
-            //
-
+            // Description heading.
             taskDescriptionLabel.Text = "Description";
             taskDescriptionLabel.AutoSize = true;
-            taskDescriptionLabel.Location = new Point(20, 180);
             taskDescriptionLabel.Font =
-                new Font("Segoe UI", 11, FontStyle.Bold);
+                new Font("Segoe UI", 10, FontStyle.Bold);
+            taskDescriptionLabel.ForeColor = textColor;
 
-            //
+            // Description editor.
+            taskDescriptionTextBox.Font =
+                new Font("Segoe UI", 10, FontStyle.Regular);
 
-            taskDescriptionTextBox.Location = new Point(20, 210);
-            taskDescriptionTextBox.Size = new Size(600, 180);
             taskDescriptionTextBox.Multiline = true;
             taskDescriptionTextBox.ScrollBars = ScrollBars.Vertical;
-            taskDescriptionTextBox.Anchor =
-                AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            taskDescriptionTextBox.WordWrap = true;
+            taskDescriptionTextBox.BorderStyle = BorderStyle.FixedSingle;
+            taskDescriptionTextBox.Height = 80;
+            taskDescriptionTextBox.Visible = false;
 
             taskDescriptionTextBox.Leave +=
                 TaskDescriptionTextBox_Leave;
 
-            //
+            taskDescriptionLabel.Visible = false;
 
-            taskStatsHeadingLabel.Text = "Completion history";
+            // Progress heading.
+            taskStatsHeadingLabel.Text = "Progress";
             taskStatsHeadingLabel.AutoSize = true;
-            taskStatsHeadingLabel.Location = new Point(20, 240);
-            taskStatsHeadingLabel.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+            taskStatsHeadingLabel.Font =
+                new Font("Segoe UI", 11, FontStyle.Bold);
+            taskStatsHeadingLabel.ForeColor = textColor;
 
+            // Start date.
+            taskStartDateLabel.AutoSize = true;
+            taskStartDateLabel.Font =
+                new Font("Segoe UI", 9, FontStyle.Regular);
+            taskStartDateLabel.ForeColor = secondaryColor;
+
+            // Completed / total days.
             taskStatsCountLabel.AutoSize = true;
-            taskStatsCountLabel.Location = new Point(20, 450);
-            taskStatsCountLabel.Font = new Font("Segoe UI", 12, FontStyle.Bold);
+            taskStatsCountLabel.Font =
+                new Font("Segoe UI", 12, FontStyle.Bold);
+            taskStatsCountLabel.ForeColor = textColor;
 
+            // Completion percentage.
             taskStatsRateLabel.AutoSize = true;
-            taskStatsRateLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            taskStatsRateLabel.Location = new Point(520, 450);
-            taskStatsRateLabel.Font = new Font("Segoe UI", 12, FontStyle.Bold);
+            taskStatsRateLabel.Font =
+                new Font("Segoe UI", 12, FontStyle.Bold);
+            taskStatsRateLabel.ForeColor = accentColor;
 
-            taskStatsBarPanel.Location = new Point(20, 485);
-            taskStatsBarPanel.Size = new Size(600, 20);
-            taskStatsBarPanel.BackColor = SystemColors.ControlLight;
-            taskStatsBarPanel.BorderStyle = BorderStyle.FixedSingle;
+            // Progress bar.
+            taskStatsBarPanel.Height = 20;
+            taskStatsBarPanel.BackColor = Color.FromArgb(225, 229, 235);
+            taskStatsBarPanel.BorderStyle = BorderStyle.None;
 
-            taskStatsCompletedSegment.BackColor = Color.SeaGreen;
-
-            taskStatsMissedSegment.BackColor = Color.Gray;
+            taskStatsCompletedSegment.BackColor = accentColor;
+            taskStatsMissedSegment.BackColor = Color.FromArgb(170, 177, 187);
 
             taskStatsBarPanel.Controls.Add(taskStatsCompletedSegment);
             taskStatsBarPanel.Controls.Add(taskStatsMissedSegment);
 
+            // Progress legends.
             taskStatsCompletedLegend.AutoSize = true;
-            taskStatsCompletedLegend.Location = new Point(20, 515);
-            taskStatsCompletedLegend.ForeColor = Color.SeaGreen;
+            taskStatsCompletedLegend.ForeColor = accentColor;
+            taskStatsCompletedLegend.Font =
+                new Font("Segoe UI", 9);
 
             taskStatsMissedLegend.AutoSize = true;
-            taskStatsMissedLegend.Location = new Point(200, 515);
-            taskStatsMissedLegend.ForeColor = Color.Gray;
+            taskStatsMissedLegend.ForeColor = secondaryColor;
+            taskStatsMissedLegend.Font =
+                new Font("Segoe UI", 9);
 
+            // Additional information.
             taskStatsMessageLabel.AutoSize = true;
-            taskStatsMessageLabel.Location = new Point(20, 545);
-            taskStatsMessageLabel.ForeColor = SystemColors.GrayText;
+            taskStatsMessageLabel.ForeColor = secondaryColor;
+            taskStatsMessageLabel.Font =
+                new Font("Segoe UI", 9);
 
-            //
-
-            taskDetailsPanel.SizeChanged += (s, e) =>
-            {
-                taskDetailsOptionsButton.Left =
-                    taskDetailsPanel.ClientSize.Width -
-                    taskDetailsOptionsButton.Width - 20;
-
-                taskDescriptionTextBox.Width =
-                    Math.Max(200, taskDetailsPanel.ClientSize.Width - 40);
-
-                taskStatsBarPanel.Width =
-                    Math.Max(100, taskDetailsPanel.ClientSize.Width - 40);
-
-                RefreshTaskStatisticsBar();
-            };
-
+            // Add controls.
             taskDetailsPanel.Controls.Add(backButton);
             taskDetailsPanel.Controls.Add(taskDetailsOptionsButton);
             taskDetailsPanel.Controls.Add(taskDetailstitle);
             taskDetailsPanel.Controls.Add(taskDetailsNameEditor);
-            taskDetailsPanel.Controls.Add(taskStartDateLabel);
+
+            taskDetailsPanel.Controls.Add(addDescriptionButton);
             taskDetailsPanel.Controls.Add(taskDescriptionLabel);
             taskDetailsPanel.Controls.Add(taskDescriptionTextBox);
 
             taskDetailsPanel.Controls.Add(taskStatsHeadingLabel);
+            taskDetailsPanel.Controls.Add(taskStartDateLabel);
             taskDetailsPanel.Controls.Add(taskStatsCountLabel);
             taskDetailsPanel.Controls.Add(taskStatsRateLabel);
             taskDetailsPanel.Controls.Add(taskStatsBarPanel);
@@ -702,7 +908,103 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskStatsMissedLegend);
             taskDetailsPanel.Controls.Add(taskStatsMessageLabel);
 
+            taskDetailsPanel.SizeChanged +=
+                (s, e) => LayoutTaskDetailsControls();
+
             Controls.Add(taskDetailsPanel);
+            taskDetailsPanel.BringToFront();
+
+            LayoutTaskDetailsControls();
+        }
+
+        private void  LayoutTaskDetailsControls()
+        {
+            int panelWidth = taskDetailsPanel.ClientSize.Width;
+            int contentWidth = Math.Max(200, panelWidth - 40);
+
+            // Both navigation buttons share exactly the same vertical position.
+            taskDetailsOptionsButton.Location = new Point(
+                panelWidth - taskDetailsOptionsButton.Width - 20,
+                16);
+
+            taskDetailsOptionsButton.Anchor =
+                AnchorStyles.Top | AnchorStyles.Right;
+
+            // Task title.
+            taskDetailstitle.Location = new Point(20, 68);
+
+            taskDetailsNameEditor.Location = new Point(20, 68);
+
+            // Description section.
+            int statisticsTop;
+
+            if (isDescriptionExpanded)
+            {
+                taskDescriptionLabel.Location = new Point(20, 122);
+
+                taskDescriptionTextBox.Location = new Point(20, 148);
+                taskDescriptionTextBox.Width = contentWidth;
+
+                statisticsTop = 254;
+            }
+            else
+            {
+                addDescriptionButton.Location = new Point(20, 122);
+
+                statisticsTop = 174;
+            }
+
+            // Statistics section.
+            taskStatsHeadingLabel.Location =
+                new Point(20, statisticsTop);
+
+            taskStartDateLabel.Location =
+                new Point(20, statisticsTop + 30);
+
+            taskStatsCountLabel.Location =
+                new Point(20, statisticsTop + 65);
+
+            taskStatsRateLabel.Location =
+                new Point(
+                    Math.Max(20, panelWidth - 20 - taskStatsRateLabel.Width),
+                    statisticsTop + 65);
+
+            // Progress bar.
+            taskStatsBarPanel.Location =
+                new Point(20, statisticsTop + 100);
+
+            taskStatsBarPanel.Width = contentWidth;
+
+            // Legend: completed on the left, incomplete on the right.
+            taskStatsCompletedLegend.Location =
+                new Point(20, statisticsTop + 132);
+
+            taskStatsMissedLegend.Location =
+                new Point(
+                    Math.Max(20, panelWidth - 20 - taskStatsMissedLegend.Width),
+                    statisticsTop + 132);
+
+            taskStatsMessageLabel.Location =
+                new Point(20, statisticsTop + 160);
+
+            // Keep enough scrollable area for the entire section.
+            taskDetailsPanel.AutoScrollMinSize =
+                new Size(0, taskStatsMessageLabel.Bottom + 24);
+
+            RefreshTaskStatisticsBar();
+        }
+
+        private void AddDescriptionButton_Click(object? sender, EventArgs e)
+        {
+            isDescriptionExpanded = true;
+
+            addDescriptionButton.Visible = false;
+            taskDescriptionLabel.Visible = true;
+            taskDescriptionTextBox.Visible = true;
+
+            LayoutTaskDetailsControls();
+
+            taskDescriptionTextBox.Focus();
         }
 
         private void UpdateTaskStatistics(TaskStatistics stats)
@@ -742,7 +1044,7 @@ namespace TODO
                         : "Today's completion is not included.";
             }
 
-            RefreshTaskStatisticsBar();
+            LayoutTaskDetailsControls();
         }
 
         private void RefreshTaskStatisticsBar()
@@ -792,6 +1094,8 @@ namespace TODO
 
             selectedTaskId = task.Id;
 
+            Text = $"TODO / {task.Name}";
+
             // Display the task name.
             taskDetailstitle.Text = task.Name;
             taskDetailstitle.Visible = true;
@@ -804,6 +1108,14 @@ namespace TODO
 
             // Display its description.
             taskDescriptionTextBox.Text = task.Description ?? "";
+
+            isDescriptionExpanded =
+                !string.IsNullOrWhiteSpace(task.Description);
+
+            taskDescriptionLabel.Visible = isDescriptionExpanded;
+            taskDescriptionTextBox.Visible = isDescriptionExpanded;
+            addDescriptionButton.Visible = !isDescriptionExpanded;
+
             TaskStatistics statistics =
                 statisticsmanager.GetTaskStatistics(
                     task,
@@ -812,6 +1124,8 @@ namespace TODO
 
             taskDetailsPanel.Visible = true;
             taskDetailsPanel.BringToFront();
+
+            LayoutTaskDetailsControls();
         }
 
         private void BtnBackToTask_Click(object? sender, EventArgs e)
@@ -820,6 +1134,8 @@ namespace TODO
 
             taskDetailsPanel.Visible = false;
             selectedTaskId = null;
+
+            Text = "TODO";
         }
 
         private void DataGridView1_CellClick(object? sender, DataGridViewCellEventArgs e)
@@ -1009,6 +1325,8 @@ namespace TODO
             {
                 taskDetailsPanel.Visible = false;
                 selectedTaskId = null;
+
+                Text = "TODO";
             }
 
             SaveData();
