@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Drawing;
+using System.Globalization;
 using System.Windows.Forms;
 using System.Collections.Generic;
 
@@ -87,6 +88,9 @@ namespace TODO
 
         private readonly ToolStripStatusLabel versionStatusLabel = 
             new ToolStripStatusLabel();
+
+        private readonly ContextMenuStrip addTaskMenu = 
+            new ContextMenuStrip();
         public Form1()
         {
             InitializeComponent();
@@ -107,7 +111,12 @@ namespace TODO
 
             RegisterOutsideClickHandlers(this);
 
-            btnAddTask.Click += btnAddTask_Click;
+            btnAddTask.Click += BtnAddTaskMenu_Click;
+
+            addTaskMenu.Items.Add(
+                "Checkbox Task", null, btnAddTask_Click);
+            addTaskMenu.Items.Add(
+                "Value Task", null, AddValueTask_Click);
 
             dataGridView1.CellContentClick += DataGridView1_CellContentClick;
 
@@ -125,6 +134,10 @@ namespace TODO
 
             dataGridView1.CellClick += DataGridView1_CellClick;
 
+            dataGridView1.CellValidating += DataGridView1_CellValidating;
+
+            dataGridView1.CellFormatting += DataGridView1_CellFormatting;
+
             FormClosing += Form1_FormClosing;
 
             taskOptionsMenu.Items.Clear();
@@ -132,6 +145,12 @@ namespace TODO
             taskOptionsMenu.Items.Add("Rename Task", null, RenameTask_Click);
 
             taskOptionsMenu.Items.Add("Delete Task", null, DeleteTask_Click);
+
+            addTaskMenu.Items.Clear();
+
+            addTaskMenu.Items.Add("Checkbox Task", null, btnAddTask_Click);
+
+            addTaskMenu.Items.Add("Value Task", null, AddValueTask_Click);
         }
 
         public void ConfigureGrid()
@@ -292,14 +311,14 @@ namespace TODO
             // Move Add Task into the toolbar.
             Controls.Remove(btnAddTask);
 
-            btnAddTask.Size = new Size(108, 30);
+            btnAddTask.Size = new Size(125, 30);
             btnAddTask.Location = new Point(
                 mainToolbarPanel.ClientSize.Width - 116, 6);
 
             btnAddTask.Anchor =
                 AnchorStyles.Top | AnchorStyles.Right;
 
-            btnAddTask.Text = "+ Add Task";
+            btnAddTask.Text = "+ Add Task ▼";
             btnAddTask.FlatStyle = FlatStyle.Flat;
             btnAddTask.UseVisualStyleBackColor = false;
             btnAddTask.BackColor = Color.White;
@@ -367,6 +386,29 @@ namespace TODO
             }
         }
 
+        private void BtnAddTaskMenu_Click(object? sender, EventArgs e)
+        {
+            addTaskMenu.Show(
+                btnAddTask,
+                new Point(0, btnAddTask.Height));
+        }
+
+        private void AddValueTask_Click(object? sender, EventArgs e)
+        {
+            using (ValueTaskDialog dialog = new ValueTaskDialog())
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                TaskItem newTask = taskManager.CreateValueTask(
+                    dialog.TaskName,
+                    dialog.Description,
+                    dialog.Unit);
+
+                AddTaskToGrid(newTask, false);
+            }
+        }
+
         private void LoadData()
         {
             try
@@ -400,7 +442,9 @@ namespace TODO
             foreach (TaskItem task in todoData.Tasks)
             {
                 task.CompletedDays ??= new Dictionary<string, bool>();
+                task.DailyValues ??= new Dictionary<string, decimal>();
                 task.Description ??= "";
+                task.Unit ??= "";
             }
 
             bool migrated =
@@ -429,6 +473,25 @@ namespace TODO
                         MessageBoxIcon.Warning);
                 }
             }
+
+            if (todoData.Version < 4)
+            {
+                todoData.Version = 4;
+
+                try
+                {
+                    saveManager.Save(todoData);
+                }
+                catch(Exception ex)
+                {
+                    MessageBox.Show(
+                        "The application data was upgraded in memory, " +
+                        "but the updated save could not be written:/n" + ex.Message,
+                        "Data Upgrade Warning",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+            }
         }
 
         private void DataGridView1_Leave(object? sender, EventArgs e)
@@ -446,7 +509,9 @@ namespace TODO
             try
             {
                 dataGridView1.Rows.Clear();
-                for (int i = dataGridView1.Columns.Count -1; i >= 0; i--)
+
+                // Remove old date columns.
+                for (int i = dataGridView1.Columns.Count - 1; i >= 0; i--)
                 {
                     if (dateManager.IsDateColumn(
                         dataGridView1.Columns[i].Name))
@@ -457,36 +522,72 @@ namespace TODO
 
                 DateTime today = DateTime.Today;
 
+                // Create the seven date columns.
                 foreach (DateTime date in dateManager.GetVisibleDates(today))
                 {
                     AddDayColumn(date, today);
                 }
 
+                // Rebuild every task row.
                 foreach (TaskItem task in todoData.Tasks)
                 {
-                    int rowindex = dataGridView1.Rows.Add();
+                    task.CompletedDays ??= new Dictionary<string, bool>();
+                    task.DailyValues ??= new Dictionary<string, decimal>();
 
-                    DataGridViewRow row = dataGridView1.Rows[rowindex];
+                    int rowIndex = dataGridView1.Rows.Add();
+
+                    DataGridViewRow row = dataGridView1.Rows[rowIndex];
 
                     row.Tag = task.Id;
                     row.Cells["TaskColumn"].Value = task.Name;
 
                     foreach (DataGridViewColumn column in dataGridView1.Columns)
                     {
-                        if (column is DataGridViewCheckBoxColumn && dateManager.TryGetDateFromColumnName(
+                        if (!dateManager.TryGetDateFromColumnName(
                             column.Name, out DateTime date))
                         {
-                            string datakey = dateManager.GetDateKey(date);
-
-                            bool completed = false;
-
-                            if(task.CompletedDays != null)
-                            {
-                                task.CompletedDays.TryGetValue(datakey, out completed);
-                            }
-
-                            row.Cells[column.Index].Value = completed;
+                            continue;
                         }
+
+                        string dateKey = dateManager.GetDateKey(date);
+
+                        DataGridViewCell dateCell;
+
+                        if (task.Type == TaskType.Checkbox)
+                        {
+                            DataGridViewCheckBoxCell checkCell =
+                                new DataGridViewCheckBoxCell();
+
+                            checkCell.TrueValue = true;
+                            checkCell.FalseValue = false;
+                            checkCell.Value =
+                                task.CompletedDays.TryGetValue(
+                                    dateKey, out bool completed)
+                                        ? completed
+                                        : false;
+
+                            dateCell = checkCell;
+                        }
+                        else
+                        {
+                            DataGridViewTextBoxCell valueCell =
+                                new DataGridViewTextBoxCell();
+
+                            valueCell.Value =
+                                task.DailyValues.TryGetValue(
+                                    dateKey, out decimal value)
+                                        ? value
+                                        : 0m;
+
+                            valueCell.Style.Alignment =
+                                DataGridViewContentAlignment.MiddleCenter;
+
+                            dateCell = valueCell;
+                        }
+
+                        
+
+                        row.Cells[column.Index] = dateCell;
                     }
                 }
             }
@@ -498,8 +599,8 @@ namespace TODO
 
         private void AddDayColumn(DateTime date, DateTime today)
         {
-            DataGridViewCheckBoxColumn dayColumn =
-                new DataGridViewCheckBoxColumn();
+            DataGridViewColumn dayColumn =
+                new DataGridViewColumn(new DataGridViewTextBoxCell());
 
             dayColumn.Name = dateManager.GetColumnName(date);
             dayColumn.HeaderText = dateManager.GetHeaderText(date);
@@ -508,8 +609,11 @@ namespace TODO
             dayColumn.ReadOnly =
                 !dateManager.IsEditable(date, today);
 
-            dayColumn.TrueValue = true;
-            dayColumn.FalseValue = false;
+            dayColumn.SortMode =
+                DataGridViewColumnSortMode.NotSortable;
+
+            dayColumn.DefaultCellStyle.Alignment =
+                DataGridViewContentAlignment.MiddleCenter;
 
             int optionsIndex =
                 dataGridView1.Columns["OptionsColumn"].Index;
@@ -521,38 +625,7 @@ namespace TODO
         {
             TaskItem newTask = taskManager.CreateTask();
 
-            todoData.Tasks.Add(newTask);
-
-            int rowIndex;
-
-            isLoadingData = true;
-
-            try
-            {
-                rowIndex = dataGridView1.Rows.Add();
-
-                DataGridViewRow newRow = dataGridView1.Rows[rowIndex];
-
-                newRow.Tag = newTask.Id;
-
-                newRow.Cells["TaskColumn"].Value = newTask.Name;
-
-                foreach (DataGridViewColumn column in dataGridView1.Columns)
-                {
-                    if (column is DataGridViewCheckBoxColumn)
-                    {
-                        newRow.Cells[column.Index].Value = false;
-                    }
-                }
-            }
-            finally
-            {
-                isLoadingData = false;
-            }
-
-            SaveData();
-
-            BeginTaksNameEdit(newTask.Id);
+            AddTaskToGrid(newTask, true);
         }
 
         private void DataGridView1_EdittingControlShowing(object? sender, DataGridViewEditingControlShowingEventArgs e)
@@ -1116,11 +1189,42 @@ namespace TODO
             taskDescriptionTextBox.Visible = isDescriptionExpanded;
             addDescriptionButton.Visible = !isDescriptionExpanded;
 
-            TaskStatistics statistics =
-                statisticsmanager.GetTaskStatistics(
-                    task,
-                    DateTime.Today);
-            UpdateTaskStatistics(statistics);
+            if (task.Type == TaskType.Checkbox)
+            {
+                taskStatsHeadingLabel.Visible = true;
+                taskStatsCountLabel.Visible = true;
+                taskStatsRateLabel.Visible = true;
+                taskStatsBarPanel.Visible = true;
+                taskStatsCompletedLegend.Visible = true;
+                taskStatsMissedLegend.Visible = true;
+                taskStatsMessageLabel.Visible = true;
+
+                TaskStatistics statistics =
+                    statisticsmanager.GetTaskStatistics(
+                        task,
+                        DateTime.Today);
+
+                UpdateTaskStatistics(statistics);
+            }
+            else
+            {
+                taskStatsHeadingLabel.Text = "Value tracking";
+
+                taskStatsHeadingLabel.Visible = true;
+                taskStatsCountLabel.Visible = true;
+
+                taskStatsCountLabel.Text = $"Unit: {task.Unit}";
+
+                taskStatsRateLabel.Visible = false;
+                taskStatsBarPanel.Visible = false;
+                taskStatsCompletedLegend.Visible = false;
+                taskStatsMissedLegend.Visible = false;
+
+                taskStatsMessageLabel.Visible = true;
+
+                taskStatsMessageLabel.Text =
+                    "Value statistics will be available in a future update.";
+            }
 
             taskDetailsPanel.Visible = true;
             taskDetailsPanel.BringToFront();
@@ -1194,24 +1298,54 @@ namespace TODO
 
                     task.CompletedDays ??= new Dictionary<string, bool>();
 
+                    task.DailyValues ??= new Dictionary<string, decimal>();
+
                     foreach (DataGridViewColumn column in dataGridView1.Columns)
                     {
-                        if (column is DataGridViewCheckBoxColumn &&
-                            dateManager.TryGetDateFromColumnName(
-                                column.Name, out DateTime date))
+                        if (!dateManager.TryGetDateFromColumnName(
+    column.Name, out DateTime date))
                         {
-                            string dateKey =
-                                dateManager.GetDateKey(date);
+                            continue;
+                        }
 
-                            object? cellValue = row.Cells[column.Index].Value;
+                        string dateKey = dateManager.GetDateKey(date);
 
-                            bool completed = cellValue != null &&
-                                             Convert.ToBoolean(cellValue);
+                        DataGridViewCell cell = row.Cells[column.Index];
 
-                            // Update this date without deleting older records.
+                        if (task.Type == TaskType.Checkbox &&
+                            cell is DataGridViewCheckBoxCell)
+                        {
+                            object? cellValue = cell.Value;
+
+                            bool completed =
+                                cellValue != null &&
+                                Convert.ToBoolean(cellValue);
+
                             task.CompletedDays[dateKey] = completed;
                         }
+                        else if (task.Type == TaskType.Value &&
+                                 cell is DataGridViewTextBoxCell)
+                        {
+                            object? cellValue = cell.Value;
+
+                            string valueText =
+                                Convert.ToString(
+                                    cellValue,
+                                    CultureInfo.CurrentCulture) ?? "";
+
+                            if (decimal.TryParse(
+                                valueText,
+                                NumberStyles.Number,
+                                CultureInfo.CurrentCulture,
+                                out decimal dailyValue) &&
+                                dailyValue >= 0)
+                            {
+                                // Preserve zero as an actual recorded value.
+                                task.DailyValues[dateKey] = dailyValue;
+                            }
+                        }
                     }
+                
 
                     updatedTasks.Add(task);
                 }
@@ -1239,9 +1373,9 @@ namespace TODO
             if (e.RowIndex < 0 || e.ColumnIndex < 0)
                 return;
 
-            // Only save checkbox changes here.
-            if (dataGridView1.Columns[e.ColumnIndex]
-                is DataGridViewCheckBoxColumn)
+            
+            if (dateManager.IsDateColumn(
+                dataGridView1.Columns[e.ColumnIndex].Name))
             {
                 SaveData();
             }
@@ -1350,6 +1484,80 @@ namespace TODO
             BeginTaksNameEdit(taskId);
         }
 
+        private void AddTaskToGrid(TaskItem task, bool editName)
+        {
+            todoData.Tasks.Add(task);
+
+            int rowIndex = -1;
+
+            isLoadingData = true;
+
+            try
+            {
+                rowIndex = dataGridView1.Rows.Add();
+
+                DataGridViewRow row = dataGridView1.Rows[rowIndex];
+
+                row.Tag = task.Id;
+                row.Cells["TaskColumn"].Value = task.Name;
+
+                foreach (DataGridViewColumn column in dataGridView1.Columns)
+                {
+                    if (!dateManager.TryGetDateFromColumnName(
+                        column.Name, out DateTime date))
+                    {
+                        continue;
+                    }
+
+                    DataGridViewCell dateCell;
+
+                    if (task.Type == TaskType.Checkbox)
+                    {
+                        DataGridViewCheckBoxCell checkCell =
+                            new DataGridViewCheckBoxCell();
+
+                        checkCell.TrueValue = true;
+                        checkCell.FalseValue = false;
+                        checkCell.Value = false;
+
+                        dateCell = checkCell;
+                    }
+                    else
+                    {
+                        DataGridViewTextBoxCell valueCell =
+                            new DataGridViewTextBoxCell();
+
+                        valueCell.Value = 0m;
+
+                        valueCell.Style.Alignment =
+                            DataGridViewContentAlignment.MiddleCenter;
+
+                        dateCell = valueCell;
+                    }
+
+                    
+
+                    row.Cells[column.Index] = dateCell;
+                }
+            }
+            finally
+            {
+                isLoadingData = false;
+            }
+
+            SaveData();
+
+            if (editName)
+            {
+                BeginTaksNameEdit(task.Id);
+            }
+            else if (rowIndex >= 0)
+            {
+                dataGridView1.CurrentCell =
+                    dataGridView1.Rows[rowIndex].Cells["TaskColumn"];
+            }
+        }
+
         private void ConfigureVersionDisplay()
         {
             versionStatusStrip.Dock = DockStyle.Bottom;
@@ -1383,6 +1591,108 @@ namespace TODO
             {
                 dataGridView1.CurrentCell = null;
                 dataGridView1.ClearSelection();
+            }
+        }
+
+        private void DataGridView1_CellValidating(
+    object? sender,
+    DataGridViewCellValidatingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+                return;
+
+            DataGridViewCell cell =
+                dataGridView1.Rows[e.RowIndex].Cells[e.ColumnIndex];
+
+            // Only validate numerical value cells.
+            if (cell is not DataGridViewTextBoxCell)
+                return;
+
+            if (!dateManager.IsDateColumn(
+                dataGridView1.Columns[e.ColumnIndex].Name))
+                return;
+
+            string? taskId =
+                dataGridView1.Rows[e.RowIndex].Tag as string;
+
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, taskId);
+
+            if (task?.Type != TaskType.Value)
+                return;
+
+            string input =
+                Convert.ToString(
+                    e.FormattedValue,
+                    CultureInfo.CurrentCulture)?.Trim() ?? "";
+
+            bool valid = decimal.TryParse(
+                input,
+                NumberStyles.Number,
+                CultureInfo.CurrentCulture,
+                out decimal value);
+
+            if (!valid || value < 0)
+            {
+                e.Cancel = true;
+
+                cell.ErrorText =
+                    "Enter a valid non-negative number. Use 0 for an inactive day.";
+
+                return;
+            }
+
+            cell.ErrorText = "";
+        }
+
+        private void DataGridView1_CellFormatting(
+    object? sender,
+    DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+                return;
+
+            if (!dateManager.IsDateColumn(
+                dataGridView1.Columns[e.ColumnIndex].Name))
+                return;
+
+            DataGridViewCell cell =
+                dataGridView1.Rows[e.RowIndex].Cells[e.ColumnIndex];
+
+            if (cell is not DataGridViewTextBoxCell)
+                return;
+
+            // Don't put the unit inside the active editing textbox.
+            if (dataGridView1.IsCurrentCellInEditMode &&
+                dataGridView1.CurrentCell?.RowIndex == e.RowIndex &&
+                dataGridView1.CurrentCell?.ColumnIndex == e.ColumnIndex)
+            {
+                return;
+            }
+
+            string? taskId =
+                dataGridView1.Rows[e.RowIndex].Tag as string;
+
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, taskId);
+
+            if (task?.Type != TaskType.Value)
+                return;
+
+            if (decimal.TryParse(
+                Convert.ToString(e.Value, CultureInfo.CurrentCulture),
+                NumberStyles.Number,
+                CultureInfo.CurrentCulture,
+                out decimal value))
+            {
+                e.Value = $"{value:0.##} {task.Unit}";
+                e.FormattingApplied = true;
             }
         }
 

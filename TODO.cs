@@ -3,9 +3,16 @@ using System.Collections.Generic;
 
 namespace TODO
 {
+
+    public enum TaskType
+    {
+        Checkbox =0,
+        Value = 1,
+    }
+
     internal class TODO
     {
-        public int Version { get; set; } = 3;
+        public int Version { get; set; } = 4;
 
         public List<DayItem> Days { get; set; } = new List<DayItem>();
 
@@ -32,6 +39,13 @@ namespace TODO
         public string Description { get; set; } = "";
 
         public DateTime? StartDate { get; set; }
+
+        public TaskType Type { get; set; } = TaskType.Checkbox;
+
+        public string Unit { get; set; } = "";
+
+        public Dictionary<string, decimal> DailyValues { get; set; } = 
+            new Dictionary<string, decimal>();
     }
 
     public class AppSettings

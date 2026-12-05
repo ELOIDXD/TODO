@@ -12,8 +12,11 @@ namespace TODO
             {
                 Id = Guid.NewGuid().ToString("N"),
                 Name = "New Task",
+                Type = TaskType.Checkbox,
                 CompletedDays = new Dictionary<string, bool>(),
+                DailyValues = new Dictionary<string, decimal>(),
                 Description = "",
+                Unit = "",
                 StartDate = DateTime.Today
             };
         }
@@ -29,12 +32,38 @@ namespace TODO
             {
                 Id = id,
                 Name = "New Task",
+                Type = TaskType.Checkbox,
                 CompletedDays = new Dictionary<string, bool>(),
+                DailyValues= new Dictionary<string, decimal>(),
                 Description = "",
+                Unit = "",
                 StartDate = DateTime.Today
             };
 
         }
+
+        public TaskItem CreateValueTask(string name, string description, string unit)
+        {
+            if (string.IsNullOrWhiteSpace (name))
+                throw new ArgumentException("Task name is required.");
+
+            if (string.IsNullOrWhiteSpace(unit))
+                throw new ArgumentException("Task unit is required.");
+
+            return new TaskItem
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = name.Trim(),
+                Type = TaskType.Value,
+                Description = description?.Trim() ?? "",
+                Unit = unit.Trim(),
+                StartDate = DateTime.Today,
+                CompletedDays = new Dictionary<string, bool>(),
+                DailyValues = new Dictionary<string, decimal>(),
+            };
+            
+        }
+
 
         public TaskItem? FindTask(TODO data, string taskId)
         {
