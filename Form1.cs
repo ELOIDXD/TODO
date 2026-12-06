@@ -138,6 +138,8 @@ namespace TODO
 
             dataGridView1.CellFormatting += DataGridView1_CellFormatting;
 
+            dataGridView1.CellParsing += DataGridView1_CellParsing;
+
             FormClosing += Form1_FormClosing;
 
             taskOptionsMenu.Items.Clear();
@@ -630,11 +632,57 @@ namespace TODO
 
         private void DataGridView1_EdittingControlShowing(object? sender, DataGridViewEditingControlShowingEventArgs e)
         {
-            if(e.Control is TextBox textBox)
+            if (e.Control is not TextBox textBox)
+                return;
+
+            // Keep the existing Enter behavior for task-name editing.
+            textBox.KeyDown -= TaskNameTextBox_keyDown;
+            textBox.KeyDown += TaskNameTextBox_keyDown;
+
+            if (dataGridView1.CurrentCell == null)
+                return;
+
+            int rowIndex = dataGridView1.CurrentCell.RowIndex;
+            int columnIndex = dataGridView1.CurrentCell.ColumnIndex;
+
+            if (!dateManager.IsDateColumn(
+                dataGridView1.Columns[columnIndex].Name))
             {
-                textBox.KeyDown -= TaskNameTextBox_keyDown;
-                textBox.KeyDown += TaskNameTextBox_keyDown;
+                return;
             }
+
+            string? taskId =
+                dataGridView1.Rows[rowIndex].Tag as string;
+
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, taskId);
+
+            if (task?.Type != TaskType.Value)
+                return;
+
+            // Put only the raw numerical value in the editor.
+            object? cellValue = dataGridView1.CurrentCell.Value;
+
+            string rawValue =
+                Convert.ToString(
+                    cellValue,
+                    CultureInfo.CurrentCulture) ?? "0";
+
+            if (TryParseDailyValue(rawValue, out decimal value))
+            {
+                textBox.Text = value.ToString(
+                    "0.################",
+                    CultureInfo.CurrentCulture);
+            }
+            else
+            {
+                textBox.Text = "0";
+            }
+
+            textBox.SelectAll();
         }
 
         private void TaskNameTextBox_keyDown(object? sender, KeyEventArgs e)
@@ -1333,14 +1381,11 @@ namespace TODO
                                     cellValue,
                                     CultureInfo.CurrentCulture) ?? "";
 
-                            if (decimal.TryParse(
-                                valueText,
-                                NumberStyles.Number,
-                                CultureInfo.CurrentCulture,
-                                out decimal dailyValue) &&
-                                dailyValue >= 0)
+                            if (TryParseDailyValue(Convert.ToString(cellValue,
+                                CultureInfo.CurrentCulture) ?? "",
+                                task.Unit, out decimal dailyValue)
+                                && dailyValue >= 0)
                             {
-                                // Preserve zero as an actual recorded value.
                                 task.DailyValues[dateKey] = dailyValue;
                             }
                         }
@@ -1582,14 +1627,26 @@ namespace TODO
 
         private void FinishTaskEditing(bool clearSelection)
         {
-            if (dataGridView1.IsCurrentCellInEditMode)
+            if (dataGridView1.IsDisposed ||
+        !dataGridView1.IsHandleCreated)
             {
-                dataGridView1.EndEdit();
+                return;
             }
 
+            // Finish editing and commit the value.
+            if (dataGridView1.IsCurrentCellInEditMode)
+            {
+                bool editCommitted = dataGridView1.EndEdit();
+
+                // Keep the cell active if validation failed.
+                if (!editCommitted)
+                    return;
+            }
+
+            // Clear the visual selection without removing
+            // the DataGridView's current cell.
             if (clearSelection)
             {
-                dataGridView1.CurrentCell = null;
                 dataGridView1.ClearSelection();
             }
         }
@@ -1599,13 +1656,6 @@ namespace TODO
     DataGridViewCellValidatingEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0)
-                return;
-
-            DataGridViewCell cell =
-                dataGridView1.Rows[e.RowIndex].Cells[e.ColumnIndex];
-
-            // Only validate numerical value cells.
-            if (cell is not DataGridViewTextBoxCell)
                 return;
 
             if (!dateManager.IsDateColumn(
@@ -1625,27 +1675,26 @@ namespace TODO
                 return;
 
             string input =
-                Convert.ToString(
-                    e.FormattedValue,
-                    CultureInfo.CurrentCulture)?.Trim() ?? "";
+                dataGridView1.EditingControl is TextBox textBox
+                    ? textBox.Text
+                    : Convert.ToString(
+                        e.FormattedValue,
+                        CultureInfo.CurrentCulture) ?? "";
 
-            bool valid = decimal.TryParse(
-                input,
-                NumberStyles.Number,
-                CultureInfo.CurrentCulture,
-                out decimal value);
-
-            if (!valid || value < 0)
+            if (!TryParseDailyValue(input, task.Unit, out decimal value)
+                || value < 0)
             {
                 e.Cancel = true;
 
-                cell.ErrorText =
+                dataGridView1.Rows[e.RowIndex]
+                    .Cells[e.ColumnIndex].ErrorText =
                     "Enter a valid non-negative number. Use 0 for an inactive day.";
 
                 return;
             }
 
-            cell.ErrorText = "";
+            dataGridView1.Rows[e.RowIndex]
+                .Cells[e.ColumnIndex].ErrorText = "";
         }
 
         private void DataGridView1_CellFormatting(
@@ -1685,13 +1734,17 @@ namespace TODO
             if (task?.Type != TaskType.Value)
                 return;
 
-            if (decimal.TryParse(
-                Convert.ToString(e.Value, CultureInfo.CurrentCulture),
-                NumberStyles.Number,
-                CultureInfo.CurrentCulture,
+            if (TryParseDailyValue(
+                Convert.ToString(
+                    e.Value,
+                    CultureInfo.CurrentCulture) ?? "",
+                task.Unit,
                 out decimal value))
             {
-                e.Value = $"{value:0.##} {task.Unit}";
+                e.Value =
+                    value.ToString("0.##", CultureInfo.CurrentCulture)
+                    + " " + task.Unit;
+
                 e.FormattingApplied = true;
             }
         }
@@ -1712,6 +1765,42 @@ namespace TODO
                     continue;
 
                 RegisterOutsideClickHandlers(child);
+            }
+        }
+
+        private void DataGridView1_CellParsing(
+    object? sender,
+    DataGridViewCellParsingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0)
+                return;
+
+            if (!dateManager.IsDateColumn(
+                dataGridView1.Columns[e.ColumnIndex].Name))
+                return;
+
+            string? taskId =
+                dataGridView1.Rows[e.RowIndex].Tag as string;
+
+            if (string.IsNullOrEmpty(taskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, taskId);
+
+            if (task?.Type != TaskType.Value)
+                return;
+
+            string input =
+                Convert.ToString(
+                    e.Value,
+                    CultureInfo.CurrentCulture) ?? "";
+
+            if (TryParseDailyValue(input, task.Unit, out decimal value)
+                && value >= 0)
+            {
+                e.Value = value;
+                e.ParsingApplied = true;
             }
         }
 
@@ -1755,9 +1844,70 @@ namespace TODO
                 SaveTaskDetails();
             }
 
-            dataGridView1.EndEdit();
+            if (dataGridView1.IsCurrentCellInEditMode)
+            {
+                if(!dataGridView1.EndEdit())
+                {
+                    e.Cancel = true;
+
+                    MessageBox.Show(
+                        "The current value is invalid. " +
+                        "Please correct it or press Escape to discard the edit.",
+                        "Invalid Value",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+
+                    return;
+                }
+            }
 
             SaveData();
+        }
+
+        private bool TryParseDailyValue(string input, out decimal value)
+        {
+            return TryParseDailyValue(input, null, out value);
+        }
+
+        private bool TryParseDailyValue(
+            string input,
+            string? unit,
+            out decimal value)
+        {
+            value = 0;
+
+            input = input.Trim();
+
+            // Remove the unit suffix if it is present.
+            // Examples: "5 km" becomes "5".
+            if (!string.IsNullOrWhiteSpace(unit) &&
+                input.EndsWith(unit, StringComparison.OrdinalIgnoreCase))
+            {
+                input = input.Substring(
+                    0, input.Length - unit.Length).Trim();
+            }
+
+            if (string.IsNullOrWhiteSpace(input))
+                return false;
+
+            NumberStyles styles =
+                NumberStyles.AllowLeadingWhite |
+                NumberStyles.AllowTrailingWhite |
+                NumberStyles.AllowLeadingSign |
+                NumberStyles.AllowDecimalPoint;
+
+            // First use the user's regional decimal separator.
+            if (decimal.TryParse(
+                input, styles,
+                CultureInfo.CurrentCulture, out value))
+            {
+                return true;
+            }
+
+            // Also accept invariant decimal notation.
+            return decimal.TryParse(
+                input, styles,
+                CultureInfo.InvariantCulture, out value);
         }
 
     }
