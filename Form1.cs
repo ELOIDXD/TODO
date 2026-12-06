@@ -4,6 +4,13 @@ using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 using System.Collections.Generic;
+using LiveChartsCore;
+using LiveChartsCore.Defaults;
+using LiveChartsCore.Measure;
+using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using LiveChartsCore.SkiaSharpView.WinForms;
+using SkiaSharp;
 
 
 
@@ -74,6 +81,14 @@ namespace TODO
         private Label taskStatsMissedLegend = new Label();
 
         private Label taskStatsMessageLabel = new Label();
+
+        private Label taskStatsBestStreakLabel = new Label();
+
+        private readonly Label valueChartHeadingLabel = new Label();
+
+        private readonly Label valueChartEmptyLabel = new Label();
+
+        private readonly CartesianChart valueTaskChart = new CartesianChart();
 
         private TaskStatistics? currentTaskStatistics = null;
 
@@ -979,6 +994,11 @@ namespace TODO
             taskStatsStreakLabel.Font = new Font("Segoe UI", 10, FontStyle.Bold);
             taskStatsStreakLabel.ForeColor = accentColor;
 
+            // Best Streak
+            taskStatsBestStreakLabel.AutoSize = true;
+            taskStatsBestStreakLabel.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+            taskStatsBestStreakLabel.ForeColor = accentColor;
+
             // Completed / total days.
             taskStatsCountLabel.AutoSize = true;
             taskStatsCountLabel.Font =
@@ -1019,6 +1039,32 @@ namespace TODO
             taskStatsMessageLabel.Font =
                 new Font("Segoe UI", 9);
 
+            // Value chart heading.
+            valueChartHeadingLabel.Text = "Daily activity";
+            valueChartHeadingLabel.AutoSize = true;
+            valueChartHeadingLabel.Font =
+                new Font("Segoe UI", 11, FontStyle.Bold);
+            valueChartHeadingLabel.ForeColor = textColor;
+
+            // Empty chart message.
+            valueChartEmptyLabel.Text =
+                "No completed days to chart yet.";
+
+            valueChartEmptyLabel.AutoSize = true;
+            valueChartEmptyLabel.Font =
+                new Font("Segoe UI", 9);
+            valueChartEmptyLabel.ForeColor = secondaryColor;
+
+            // Chart appearance.
+            valueTaskChart.BackColor = Color.White;
+            valueTaskChart.LegendPosition = LegendPosition.Hidden;
+            valueTaskChart.TooltipPosition = TooltipPosition.Top;
+
+            // Initially hidden.
+            valueChartHeadingLabel.Visible = false;
+            valueChartEmptyLabel.Visible = false;
+            valueTaskChart.Visible = false;
+
             // Add controls.
             taskDetailsPanel.Controls.Add(backButton);
             taskDetailsPanel.Controls.Add(taskDetailsOptionsButton);
@@ -1031,6 +1077,7 @@ namespace TODO
 
             taskDetailsPanel.Controls.Add(taskStatsHeadingLabel);
             taskDetailsPanel.Controls.Add(taskStatsStreakLabel);
+            taskDetailsPanel.Controls.Add(taskStatsBestStreakLabel);
             taskDetailsPanel.Controls.Add(taskStartDateLabel);
             taskDetailsPanel.Controls.Add(taskStatsCountLabel);
             taskDetailsPanel.Controls.Add(taskStatsRateLabel);
@@ -1038,6 +1085,9 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskStatsCompletedLegend);
             taskDetailsPanel.Controls.Add(taskStatsMissedLegend);
             taskDetailsPanel.Controls.Add(taskStatsMessageLabel);
+            taskDetailsPanel.Controls.Add(valueChartHeadingLabel);
+            taskDetailsPanel.Controls.Add(valueTaskChart);
+            taskDetailsPanel.Controls.Add(valueChartEmptyLabel);
 
             
 
@@ -1092,40 +1142,82 @@ namespace TODO
                 new Point(20, statisticsTop);
 
             taskStartDateLabel.Location =
-    new Point(20, statisticsTop + 30);
+                new Point(20, statisticsTop + 30);
 
             taskStatsStreakLabel.Location =
                 new Point(20, statisticsTop + 55);
 
+            taskStatsBestStreakLabel.Location =
+                new Point(20, statisticsTop + 80);
+
             taskStatsCountLabel.Location =
-                new Point(20, statisticsTop + 83);
+                new Point(20, statisticsTop + 108);
 
             taskStatsRateLabel.Location =
                 new Point(
                     Math.Max(20, panelWidth - 20 - taskStatsRateLabel.Width),
-                    statisticsTop + 83);
+                    statisticsTop + 108);
 
             // Progress bar.
             taskStatsBarPanel.Location =
-                new Point(20, statisticsTop + 118);
+                new Point(20, statisticsTop + 143);
 
             taskStatsBarPanel.Width = contentWidth;
 
             // Progress legends.
             taskStatsCompletedLegend.Location =
-                new Point(20, statisticsTop + 150);
+                new Point(20, statisticsTop + 175);
 
             taskStatsMissedLegend.Location =
                 new Point(
                     Math.Max(20, panelWidth - 20 - taskStatsMissedLegend.Width),
-                    statisticsTop + 150);
+                    statisticsTop + 175);
 
             taskStatsMessageLabel.Location =
-                new Point(20, statisticsTop + 178);
+                new Point(20, statisticsTop + 203);
 
-            // Keep enough scrollable area for the entire section.
+            // Value chart.
+            int chartTop = statisticsTop + 150;
+
+            valueChartHeadingLabel.Location =
+                new Point(20, chartTop);
+
+            valueTaskChart.Location =
+                new Point(20, chartTop + 28);
+
+            valueTaskChart.Size =
+                new Size(contentWidth, 300);
+
+            valueTaskChart.Anchor =
+                AnchorStyles.Top |
+                AnchorStyles.Left |
+                AnchorStyles.Right;
+
+            valueChartEmptyLabel.Location =
+                new Point(20, chartTop + 42);
+
+            int contentBottom;
+
+            if (taskStatsMessageLabel.Visible)
+            {
+                contentBottom = taskStatsMessageLabel.Bottom;
+            }
+            else if (valueTaskChart.Visible)
+            {
+                contentBottom = valueTaskChart.Bottom;
+            }
+            else if (valueChartEmptyLabel.Visible)
+            {
+                contentBottom = valueChartEmptyLabel.Bottom;
+            }
+            else
+            {
+                contentBottom = taskStatsBestStreakLabel.Bottom;
+            }
+
             taskDetailsPanel.AutoScrollMinSize =
-                new Size(0, taskStatsMessageLabel.Bottom + 24);
+                new Size(0, contentBottom + 24);
+
 
             RefreshTaskStatisticsBar();
         }
@@ -1183,6 +1275,155 @@ namespace TODO
             LayoutTaskDetailsControls();
         }
 
+        private void UpdateValueTaskChart(TaskItem task)
+        {
+            task.DailyValues ??=
+                new Dictionary<string, decimal>();
+
+            valueChartHeadingLabel.Visible = true;
+            valueChartEmptyLabel.Visible = false;
+            valueTaskChart.Visible = false;
+
+            // Clear the previous task's chart.
+            valueTaskChart.Series = Array.Empty<ISeries>();
+
+            // Use the same historical starting date as the streaks.
+            DateTime? historyStart =
+                statisticsmanager.GetHistoryStartDate(task);
+
+            if (!historyStart.HasValue)
+            {
+                valueChartEmptyLabel.Text =
+                    "No recorded history is available.";
+
+                valueChartEmptyLabel.Visible = true;
+                return;
+            }
+
+            DateTime startDate = historyStart.Value.Date;
+            DateTime today = DateTime.Today;
+
+            if (startDate > today)
+            {
+                valueChartEmptyLabel.Text =
+                    "No recorded history is available yet.";
+
+                valueChartEmptyLabel.Visible = true;
+                return;
+            }
+
+            // Exclude today unless a positive value has been recorded.
+            DateTime lastDate = today.AddDays(-1);
+
+            string todayKey = dateManager.GetDateKey(today);
+
+            if (task.DailyValues.TryGetValue(
+                todayKey, out decimal todayValue) && todayValue > 0)
+            {
+                lastDate = today;
+            }
+
+            List<DateTimePoint> points =
+                new List<DateTimePoint>();
+
+            // Read every calendar day in the historical range.
+            for (DateTime date = startDate;
+                 date <= lastDate;
+                 date = date.AddDays(1))
+            {
+                string dateKey = dateManager.GetDateKey(date);
+
+                decimal dailyValue =
+                    task.DailyValues.TryGetValue(
+                        dateKey, out decimal value)
+                            ? value
+                            : 0m;
+
+                points.Add(
+                    new DateTimePoint(date, (double)dailyValue));
+            }
+
+            if (points.Count == 0)
+            {
+                valueChartEmptyLabel.Text =
+                    "No completed days to chart yet.";
+
+                valueChartEmptyLabel.Visible = true;
+                return;
+            }
+
+            // Use LiveCharts2's date-aware axis.
+            // InvariantCulture prevents regional-calendar range errors.
+            valueTaskChart.XAxes = new Axis[]
+{
+    new DateTimeAxis(
+        TimeSpan.FromDays(1),
+        date => date.ToString(
+            "dd MMM",
+            CultureInfo.InvariantCulture))
+    {
+        // Avoid displaying a label for every single day.
+        MinStep = TimeSpan.FromDays(3).Ticks,
+
+        // Keep labels horizontal.
+        LabelsRotation = 0,
+
+        TextSize = 10
+    }
+};
+
+            // Vertical axis: task quantity.
+            valueTaskChart.YAxes = new Axis[]
+            {
+        new Axis
+        {
+            Name = task.Unit,
+
+            MinLimit = 0,
+
+            Labeler = value =>
+                value.ToString(
+                    "0.##",
+                    CultureInfo.CurrentCulture),
+
+            TextSize = 11
+        }
+            };
+
+            // Daily value line.
+            valueTaskChart.Series = new ISeries[]
+            {
+        new LineSeries<DateTimePoint>
+        {
+            Name = $"Daily {task.Unit}",
+
+            Values = points,
+
+            Fill = null,
+
+            Stroke = new SolidColorPaint(
+                new SKColor(39, 139, 92))
+            {
+                StrokeThickness = 3
+            },
+
+            GeometryFill = new SolidColorPaint(
+                new SKColor(39, 139, 92)),
+
+            GeometryStroke = new SolidColorPaint(
+                SKColors.White)
+            {
+                StrokeThickness = 2
+            },
+
+            GeometrySize = 8,
+
+            LineSmoothness = 0
+        }
+            };
+
+            valueTaskChart.Visible = true;
+        }
         private void RefreshTaskStatisticsBar()
         {
             if (currentTaskStatistics == null ||
@@ -1255,6 +1496,14 @@ namespace TODO
 
             taskStatsStreakLabel.Visible = true;
 
+            taskStatsBestStreakLabel.Text =
+                statistics.HasStartDate
+                ? $"Best streak: {statistics.BestStreak} " +
+                (statistics.BestStreak == 1 ? "day" : "days")
+                : "Best streak: unavailable";
+
+            taskStatsBestStreakLabel.Visible = true;
+
             // Display its description.
             taskDescriptionTextBox.Text = task.Description ?? "";
 
@@ -1264,6 +1513,10 @@ namespace TODO
             taskDescriptionLabel.Visible = isDescriptionExpanded;
             taskDescriptionTextBox.Visible = isDescriptionExpanded;
             addDescriptionButton.Visible = !isDescriptionExpanded;
+
+            valueChartHeadingLabel.Visible = false;
+            valueChartEmptyLabel.Visible = false;
+            valueTaskChart.Visible = false;
 
             if (task.Type == TaskType.Checkbox)
             {
@@ -1290,10 +1543,9 @@ namespace TODO
                 taskStatsCompletedLegend.Visible = false;
                 taskStatsMissedLegend.Visible = false;
 
-                taskStatsMessageLabel.Visible = true;
+                taskStatsMessageLabel.Visible= false;
 
-                taskStatsMessageLabel.Text =
-                    "Value statistics will be available in a future update.";
+                UpdateValueTaskChart(task);
             }
 
             taskDetailsPanel.Visible = true;
