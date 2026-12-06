@@ -32,6 +32,8 @@ namespace TODO
 
         private Label taskStartDateLabel = new Label();
 
+        private Label taskStatsStreakLabel = new Label();
+
         private Label taskDescriptionLabel = new Label();
 
         private TextBox taskDescriptionTextBox = new TextBox();
@@ -74,6 +76,8 @@ namespace TODO
         private Label taskStatsMessageLabel = new Label();
 
         private TaskStatistics? currentTaskStatistics = null;
+
+        
 
 
         private readonly SaveManager saveManager =
@@ -970,6 +974,11 @@ namespace TODO
                 new Font("Segoe UI", 9, FontStyle.Regular);
             taskStartDateLabel.ForeColor = secondaryColor;
 
+            // Current Streak
+            taskStatsStreakLabel.AutoSize = true;
+            taskStatsStreakLabel.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+            taskStatsStreakLabel.ForeColor = accentColor;
+
             // Completed / total days.
             taskStatsCountLabel.AutoSize = true;
             taskStatsCountLabel.Font =
@@ -1021,6 +1030,7 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskDescriptionTextBox);
 
             taskDetailsPanel.Controls.Add(taskStatsHeadingLabel);
+            taskDetailsPanel.Controls.Add(taskStatsStreakLabel);
             taskDetailsPanel.Controls.Add(taskStartDateLabel);
             taskDetailsPanel.Controls.Add(taskStatsCountLabel);
             taskDetailsPanel.Controls.Add(taskStatsRateLabel);
@@ -1028,6 +1038,8 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskStatsCompletedLegend);
             taskDetailsPanel.Controls.Add(taskStatsMissedLegend);
             taskDetailsPanel.Controls.Add(taskStatsMessageLabel);
+
+            
 
             taskDetailsPanel.SizeChanged +=
                 (s, e) => LayoutTaskDetailsControls();
@@ -1080,33 +1092,36 @@ namespace TODO
                 new Point(20, statisticsTop);
 
             taskStartDateLabel.Location =
-                new Point(20, statisticsTop + 30);
+    new Point(20, statisticsTop + 30);
+
+            taskStatsStreakLabel.Location =
+                new Point(20, statisticsTop + 55);
 
             taskStatsCountLabel.Location =
-                new Point(20, statisticsTop + 65);
+                new Point(20, statisticsTop + 83);
 
             taskStatsRateLabel.Location =
                 new Point(
                     Math.Max(20, panelWidth - 20 - taskStatsRateLabel.Width),
-                    statisticsTop + 65);
+                    statisticsTop + 83);
 
             // Progress bar.
             taskStatsBarPanel.Location =
-                new Point(20, statisticsTop + 100);
+                new Point(20, statisticsTop + 118);
 
             taskStatsBarPanel.Width = contentWidth;
 
-            // Legend: completed on the left, incomplete on the right.
+            // Progress legends.
             taskStatsCompletedLegend.Location =
-                new Point(20, statisticsTop + 132);
+                new Point(20, statisticsTop + 150);
 
             taskStatsMissedLegend.Location =
                 new Point(
                     Math.Max(20, panelWidth - 20 - taskStatsMissedLegend.Width),
-                    statisticsTop + 132);
+                    statisticsTop + 150);
 
             taskStatsMessageLabel.Location =
-                new Point(20, statisticsTop + 160);
+                new Point(20, statisticsTop + 178);
 
             // Keep enough scrollable area for the entire section.
             taskDetailsPanel.AutoScrollMinSize =
@@ -1227,6 +1242,19 @@ namespace TODO
                 ? "Start date: " + task.StartDate.Value.ToString("D")
                 : "Start date: Not recorded";
 
+            TaskStatistics statistics =
+    statisticsmanager.GetTaskStatistics(
+        task,
+        DateTime.Today);
+
+            taskStatsStreakLabel.Text =
+                statistics.HasStartDate
+                    ? $"Current streak: {statistics.CurrentStreak} " +
+                      (statistics.CurrentStreak == 1 ? "day" : "days")
+                    : "Current streak: unavailable";
+
+            taskStatsStreakLabel.Visible = true;
+
             // Display its description.
             taskDescriptionTextBox.Text = task.Description ?? "";
 
@@ -1247,17 +1275,11 @@ namespace TODO
                 taskStatsMissedLegend.Visible = true;
                 taskStatsMessageLabel.Visible = true;
 
-                TaskStatistics statistics =
-                    statisticsmanager.GetTaskStatistics(
-                        task,
-                        DateTime.Today);
-
                 UpdateTaskStatistics(statistics);
             }
             else
             {
-                taskStatsHeadingLabel.Text = "Value tracking";
-
+     
                 taskStatsHeadingLabel.Visible = true;
                 taskStatsCountLabel.Visible = true;
 
