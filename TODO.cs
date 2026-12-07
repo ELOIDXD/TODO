@@ -57,5 +57,7 @@ namespace TODO
         public string FontName { get; set; } = "";
 
         public float FontSize { get; set; } = 9.0f;
+
+        public bool IsDarkMode { get; set; } = false;
     }
 }

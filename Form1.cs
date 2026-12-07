@@ -61,6 +61,11 @@ namespace TODO
 
         private readonly Button addDescriptionButton = new Button();
 
+        private readonly ThemeToggleSwitch btnThemeToggle =
+            new ThemeToggleSwitch();
+
+        private ThemePalette activeTheme = ThemePalette.Light;
+
         private bool isDescriptionExpanded = false;
 
         // statistic controls
@@ -176,7 +181,295 @@ namespace TODO
             addTaskMenu.Items.Add("Checkbox Task", null, btnAddTask_Click);
 
             addTaskMenu.Items.Add("Value Task", null, AddValueTask_Click);
+
+            todoData.settings ??= new AppSettings();
+
+            ApplyTheme(
+                todoData.settings.IsDarkMode
+                    ? ThemePalette.Dark
+                    : ThemePalette.Light);
+
+            Shown += (sender, e) =>
+                WindowChromeTheme.Apply(this, activeTheme);
         }
+
+
+        private void ThemeToggleButton_Click(object? sender, EventArgs e)
+        {
+            if (dataGridView1.IsCurrentCellInEditMode &&
+                !dataGridView1.EndEdit())
+            {
+                btnThemeToggle.IsDarkMode =
+                    !btnThemeToggle.IsDarkMode;
+
+                return;
+            }
+
+            todoData.settings ??= new AppSettings();
+
+            todoData.settings.IsDarkMode =
+                btnThemeToggle.IsDarkMode;
+
+            ApplyTheme(
+                todoData.settings.IsDarkMode
+                    ? ThemePalette.Dark
+                    : ThemePalette.Light);
+
+            SaveData();
+        }
+
+        private void ApplyTheme(ThemePalette palette)
+        {
+            activeTheme = palette;
+
+            ApplyThemeToControl(this, palette);
+
+            ApplyGridTheme(palette);
+
+            ApplyContextMenuTheme(taskOptionsMenu, palette);
+            ApplyContextMenuTheme(addTaskMenu, palette);
+
+            versionStatusStrip.BackColor = palette.WindowBackground;
+            versionStatusLabel.ForeColor = palette.SecondaryText;
+
+            btnThemeToggle.Palette = palette;
+
+            btnThemeToggle.IsDarkMode =
+                ReferenceEquals(palette, ThemePalette.Dark);
+            btnThemeToggle.Invalidate();
+
+            // Chart surface and tooltip colors.
+            valueTaskChart.BackColor = palette.SurfaceBackground;
+
+            valueTaskChart.TooltipBackgroundPaint =
+                new SolidColorPaint(palette.ChartTooltipBackground);
+
+            valueTaskChart.TooltipTextPaint =
+                new SolidColorPaint(palette.ChartTooltipText);
+
+            valueTaskChart.TooltipTextSize = 12;
+
+            // Refresh the chart if a value task is currently open.
+            if (taskDetailsPanel.Visible &&
+                !string.IsNullOrEmpty(selectedTaskId))
+            {
+                TaskItem? task =
+                    taskManager.FindTask(todoData, selectedTaskId);
+
+                if (task?.Type == TaskType.Value)
+                {
+                    UpdateValueTaskChart(task);
+                }
+            }
+
+            // update the native windows title bar.
+            WindowChromeTheme.Apply(this, palette);
+        }
+
+        private void ApplyThemeToControl(
+            Control control,
+            ThemePalette palette)
+        {
+            // Backgrounds.
+            if (control == this)
+            {
+                control.BackColor = palette.WindowBackground;
+            }
+            else if (control == mainToolbarPanel)
+            {
+                control.BackColor = palette.ToolbarBackground;
+            }
+            else if (control == taskDetailsPanel)
+            {
+                control.BackColor = palette.WindowBackground;
+            }
+            else if (control == taskStatsBarPanel)
+            {
+                control.BackColor = palette.ProgressTrack;
+            }
+            else if (control == taskStatsCompletedSegment)
+            {
+                control.BackColor = palette.Accent;
+            }
+            else if (control == taskStatsMissedSegment)
+            {
+                control.BackColor = palette.Inactive;
+            }
+            else if (control is Panel)
+            {
+                control.BackColor = palette.SurfaceBackground;
+            }
+
+            // Labels.
+            if (control is Label label)
+            {
+                if (label == taskStartDateLabel ||
+                    label == taskStatsMessageLabel ||
+                    label == taskStatsMissedLegend ||
+                    label == valueChartEmptyLabel)
+                {
+                    label.ForeColor = palette.SecondaryText;
+                }
+                else if (label == taskStatsStreakLabel ||
+                         label == taskStatsBestStreakLabel ||
+                         label == taskStatsRateLabel ||
+                         label == taskStatsCompletedLegend ||
+                         label == valuePeakDayLabel)
+                {
+                    label.ForeColor = palette.Accent;
+                }
+                else
+                {
+                    label.ForeColor = palette.Text;
+                }
+            }
+
+            // Buttons.
+            if (control is Button button)
+            {
+                button.UseVisualStyleBackColor = false;
+                button.FlatStyle = FlatStyle.Flat;
+                button.BackColor = palette.SurfaceBackground;
+
+                button.ForeColor =
+                    button == addDescriptionButton
+                        ? palette.Link
+                        : palette.Text;
+
+                button.FlatAppearance.BorderColor = palette.Border;
+                button.FlatAppearance.MouseOverBackColor = palette.MenuHover;
+                button.FlatAppearance.MouseDownBackColor = palette.SelectionBackground;
+            }
+
+            // Text fields.
+            if (control is TextBox textBox)
+            {
+                textBox.BackColor = palette.InputBackground;
+                textBox.ForeColor = palette.Text;
+                textBox.BorderStyle = BorderStyle.FixedSingle;
+            }
+
+            // Dropdown selector.
+            if (control is ComboBox comboBox)
+            {
+                comboBox.BackColor = palette.InputBackground;
+                comboBox.ForeColor = palette.Text;
+                comboBox.FlatStyle = FlatStyle.Flat;
+            }
+
+            // Chart surface.
+            if (control == valueTaskChart)
+            {
+                valueTaskChart.BackColor = palette.SurfaceBackground;
+            }
+
+            // Tool strips, including the version bar.
+            if (control is ToolStrip toolStrip)
+            {
+                toolStrip.BackColor =
+                    toolStrip == versionStatusStrip
+                        ? palette.WindowBackground
+                        : palette.SurfaceBackground;
+
+                toolStrip.ForeColor = palette.SecondaryText;
+
+                foreach (ToolStripItem item in toolStrip.Items)
+                {
+                    item.BackColor = toolStrip.BackColor;
+                    item.ForeColor = palette.SecondaryText;
+                }
+
+                return;
+            }
+
+            // The grid needs its own dedicated styling.
+            if (control is DataGridView grid)
+            {
+                ApplyGridTheme(palette);
+                return;
+            }
+
+            // Apply the theme recursively to child controls.
+            foreach (Control child in control.Controls)
+            {
+                ApplyThemeToControl(child, palette);
+            }
+        }
+
+        private void ApplyGridTheme(ThemePalette palette)
+        {
+            dataGridView1.BackgroundColor = palette.SurfaceBackground;
+            dataGridView1.GridColor = palette.Border;
+
+            dataGridView1.DefaultCellStyle.BackColor =
+                palette.SurfaceBackground;
+
+            dataGridView1.DefaultCellStyle.ForeColor =
+                palette.Text;
+
+            dataGridView1.DefaultCellStyle.SelectionBackColor =
+                palette.SelectionBackground;
+
+            dataGridView1.DefaultCellStyle.SelectionForeColor =
+                palette.Text;
+
+            dataGridView1.AlternatingRowsDefaultCellStyle.BackColor =
+                palette.AlternateRowBackground;
+
+            dataGridView1.AlternatingRowsDefaultCellStyle.ForeColor =
+                palette.Text;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.BackColor =
+                palette.HeaderBackground;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.ForeColor =
+                palette.Text;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.SelectionBackColor =
+                palette.HeaderBackground;
+
+            dataGridView1.ColumnHeadersDefaultCellStyle.SelectionForeColor =
+                palette.Text;
+
+            if (dataGridView1.Columns.Contains("OptionsColumn"))
+            {
+                DataGridViewColumn optionsColumn =
+                    dataGridView1.Columns["OptionsColumn"];
+
+                optionsColumn.DefaultCellStyle.BackColor =
+                    palette.SurfaceBackground;
+
+                optionsColumn.DefaultCellStyle.ForeColor =
+                    palette.Text;
+
+                optionsColumn.DefaultCellStyle.SelectionBackColor =
+                    palette.SelectionBackground;
+
+                optionsColumn.DefaultCellStyle.SelectionForeColor =
+                    palette.Text;
+            }
+
+            dataGridView1.EnableHeadersVisualStyles = false;
+        }
+
+        private void ApplyContextMenuTheme(
+            ContextMenuStrip menu,
+            ThemePalette palette)
+        {
+            menu.BackColor = palette.SurfaceBackground;
+            menu.ForeColor = palette.Text;
+
+            menu.Renderer =
+                new ToolStripProfessionalRenderer(
+                    new ThemeProfessionalColorTable(palette));
+
+            foreach (ToolStripItem item in menu.Items)
+            {
+                item.BackColor = palette.SurfaceBackground;
+                item.ForeColor = palette.Text;
+            }
+        }
+
 
         public void ConfigureGrid()
         {
@@ -338,7 +631,7 @@ namespace TODO
 
             btnAddTask.Size = new Size(125, 30);
             btnAddTask.Location = new Point(
-                mainToolbarPanel.ClientSize.Width - 116, 6);
+                mainToolbarPanel.ClientSize.Width - 137, 6);
 
             btnAddTask.Anchor =
                 AnchorStyles.Top | AnchorStyles.Right;
@@ -354,10 +647,25 @@ namespace TODO
             btnAddTask.FlatAppearance.BorderSize = 1;
 
             mainToolbarPanel.Controls.Add(mainPageHeadingLabel);
+            mainToolbarPanel.Controls.Add(btnThemeToggle);
             mainToolbarPanel.Controls.Add(btnAddTask);
 
             Controls.Add(mainToolbarPanel);
             mainToolbarPanel.BringToFront();
+
+            // Theme toggle switch.
+            btnThemeToggle.Size = new Size(110, 30);
+
+            btnThemeToggle.Location =
+                new Point(btnAddTask.Left - 122, 6);
+
+            btnThemeToggle.Anchor =
+                AnchorStyles.Top | AnchorStyles.Right;
+
+            btnThemeToggle.Palette = activeTheme;
+
+            btnThemeToggle.CheckedChanged +=
+                ThemeToggleButton_Click;
 
             // Main task grid.
             dataGridView1.Location =
@@ -420,7 +728,7 @@ namespace TODO
 
         private void AddValueTask_Click(object? sender, EventArgs e)
         {
-            using (ValueTaskDialog dialog = new ValueTaskDialog())
+            using (ValueTaskDialog dialog = new ValueTaskDialog(activeTheme))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                     return;
@@ -1455,34 +1763,57 @@ namespace TODO
 
             valueTaskChart.XAxes = new Axis[]
             {
-        new DateTimeAxis(
-            axisUnitWidth,
-            date => date.ToString(
-                dateFormat,
-                CultureInfo.InvariantCulture))
-        {
-            MinStep = axisMinStep.Ticks,
-            LabelsRotation = 0,
-            TextSize = 10
-        }
+                new DateTimeAxis(
+                    axisUnitWidth,
+                    date => date.ToString(
+                    dateFormat,
+                    CultureInfo.InvariantCulture))
+                {
+
+                                         LabelsPaint =
+                        new SolidColorPaint(activeTheme.ChartLabel),
+                    SeparatorsPaint =
+                    new SolidColorPaint(activeTheme.ChartGrid)
+                    {
+                        StrokeThickness = 1
+                    },
+                     MinStep = axisMinStep.Ticks,
+                     LabelsRotation = 0,
+                     TextSize = 10
+
+                }
+
+
             };
 
             // Vertical axis: accumulated task quantity.
             valueTaskChart.YAxes = new Axis[]
             {
-        new Axis
-        {
-            Name = task.Unit,
+                new Axis
+                {
+                    Name = task.Unit,
 
-            MinLimit = 0,
+                    NamePaint = 
+                        new SolidColorPaint(activeTheme.ChartLabel),
 
-            Labeler = value =>
-                value.ToString(
-                    "0.##",
-                    CultureInfo.CurrentCulture),
+                    LabelsPaint = 
+                        new SolidColorPaint(activeTheme.ChartLabel),
 
-            TextSize = 11
-        }
+                    SeparatorsPaint = 
+                        new SolidColorPaint(activeTheme.ChartGrid)
+                        {
+                            StrokeThickness = 1
+                        },
+
+                    MinLimit = 0,
+
+                    Labeler = value =>
+                        value.ToString(
+                        "0.##",
+                        CultureInfo.CurrentCulture),
+
+                        TextSize = 11
+                }
             };
 
             // Draw the aggregated values.
@@ -1496,17 +1827,14 @@ namespace TODO
 
             Fill = null,
 
-            Stroke = new SolidColorPaint(
-                new SKColor(39, 139, 92))
+            Stroke = new SolidColorPaint(activeTheme.ChartAccent)
             {
                 StrokeThickness = 3
             },
 
-            GeometryFill = new SolidColorPaint(
-                new SKColor(39, 139, 92)),
+            GeometryFill = new SolidColorPaint(activeTheme.ChartAccent),
 
-            GeometryStroke = new SolidColorPaint(
-                SKColors.White)
+            GeometryStroke = new SolidColorPaint(activeTheme.ChartBackground)
             {
                 StrokeThickness = 2
             },

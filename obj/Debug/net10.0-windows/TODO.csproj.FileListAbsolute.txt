@@ -42,3 +42,4 @@ D:\Amir\Programming\TODO\TODO\bin\Debug\net10.0-windows\runtimes\win-x64\native\
 D:\Amir\Programming\TODO\TODO\bin\Debug\net10.0-windows\runtimes\win-x86\native\libSkiaSharp.dll
 D:\Amir\Programming\TODO\TODO\bin\Debug\net10.0-windows\runtimes\win-x86\native\libSkiaSharp.pdb
 D:\Amir\Programming\TODO\TODO\obj\Debug\net10.0-windows\TODO.csproj.AssemblyReference.cache
+D:\Amir\Programming\TODO\TODO\obj\Debug\net10.0-windows\TODO.ValueTaskDialog.resources

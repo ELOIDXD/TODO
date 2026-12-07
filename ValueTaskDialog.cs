@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -11,12 +12,10 @@ namespace TODO
         private readonly ComboBox unitComboBox = new ComboBox();
 
         public string TaskName => nameTextBox.Text.Trim();
-
         public string Description => descriptionTextBox.Text.Trim();
-
         public string Unit => unitComboBox.Text.Trim();
 
-        public ValueTaskDialog()
+        public ValueTaskDialog(ThemePalette palette)
         {
             Text = "Create Value Task";
             StartPosition = FormStartPosition.CenterParent;
@@ -25,8 +24,6 @@ namespace TODO
             MinimizeBox = false;
 
             ClientSize = new Size(420, 390);
-
-            BackColor = Color.FromArgb(243, 245, 248);
             Font = new Font("Segoe UI", 9);
 
             // Task name.
@@ -69,7 +66,6 @@ namespace TODO
             unitComboBox.DropDownStyle = ComboBoxStyle.DropDown;
             unitComboBox.Font = new Font("Segoe UI", 10);
 
-            // Common unit suggestions.
             unitComboBox.Items.AddRange(new object[]
             {
                 "km",
@@ -84,15 +80,14 @@ namespace TODO
                 "items"
             });
 
-            // Buttons.
+            // Create button.
             Button createButton = new Button
             {
                 Text = "Create Task",
                 Location = new Point(210, 330),
                 Size = new Size(110, 35),
-                BackColor = Color.FromArgb(39, 139, 92),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false
             };
 
             createButton.FlatAppearance.BorderSize = 0;
@@ -129,12 +124,15 @@ namespace TODO
                 Close();
             };
 
+            // Cancel button.
             Button cancelButton = new Button
             {
                 Text = "Cancel",
                 Location = new Point(330, 330),
                 Size = new Size(70, 35),
-                DialogResult = DialogResult.Cancel
+                DialogResult = DialogResult.Cancel,
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false
             };
 
             Controls.Add(nameLabel);
@@ -149,7 +147,77 @@ namespace TODO
             Controls.Add(createButton);
             Controls.Add(cancelButton);
 
+            AcceptButton = createButton;
             CancelButton = cancelButton;
+
+            ApplyDialogTheme(palette, createButton);
+
+            // Apply the native Windows title-bar appearance.
+            Shown += (sender, e) =>
+                WindowChromeTheme.Apply(this, palette);
+        }
+
+        private void ApplyDialogTheme(
+            ThemePalette palette,
+            Button createButton)
+        {
+            BackColor = palette.WindowBackground;
+            ForeColor = palette.Text;
+
+            // Labels.
+            foreach (Control control in Controls)
+            {
+                if (control is Label label)
+                {
+                    label.ForeColor = palette.Text;
+                    continue;
+                }
+
+                if (control is TextBox textBox)
+                {
+                    textBox.BackColor = palette.InputBackground;
+                    textBox.ForeColor = palette.Text;
+                    textBox.BorderStyle = BorderStyle.FixedSingle;
+                    continue;
+                }
+
+                if (control is ComboBox comboBox)
+                {
+                    comboBox.BackColor = palette.InputBackground;
+                    comboBox.ForeColor = palette.Text;
+                    comboBox.FlatStyle = FlatStyle.Flat;
+                    continue;
+                }
+
+                if (control is Button button)
+                {
+                    button.FlatStyle = FlatStyle.Flat;
+                    button.UseVisualStyleBackColor = false;
+
+                    if (button == createButton)
+                    {
+                        button.BackColor = palette.Accent;
+
+                        button.ForeColor =
+                            ReferenceEquals(
+                                palette, ThemePalette.Dark)
+                                ? Color.FromArgb(27, 33, 42)
+                                : Color.White;
+
+                        button.FlatAppearance.BorderSize = 0;
+                    }
+                    else
+                    {
+                        button.BackColor = palette.SurfaceBackground;
+                        button.ForeColor = palette.Text;
+
+                        button.FlatAppearance.BorderSize = 1;
+                        button.FlatAppearance.BorderColor = palette.Border;
+                        button.FlatAppearance.MouseOverBackColor =
+                            palette.MenuHover;
+                    }
+                }
+            }
         }
     }
 }
