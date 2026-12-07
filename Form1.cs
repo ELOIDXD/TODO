@@ -84,7 +84,11 @@ namespace TODO
 
         private Label taskStatsBestStreakLabel = new Label();
 
+        private readonly Label valuePeakDayLabel = new Label();
+
         private readonly Label valueChartHeadingLabel = new Label();
+
+        private readonly ComboBox valueChartScaleComboBox = new ComboBox();
 
         private readonly Label valueChartEmptyLabel = new Label();
 
@@ -999,6 +1003,15 @@ namespace TODO
             taskStatsBestStreakLabel.Font = new Font("Segoe UI", 10, FontStyle.Bold);
             taskStatsBestStreakLabel.ForeColor = accentColor;
 
+            // Peak Day
+            valuePeakDayLabel.AutoSize = true;
+            valuePeakDayLabel.Font =
+                new Font("Segoe UI", 9, FontStyle.Bold);
+            valuePeakDayLabel.ForeColor = accentColor;
+            valuePeakDayLabel.TextAlign = ContentAlignment.MiddleLeft;
+
+            valuePeakDayLabel.Visible = false;
+
             // Completed / total days.
             taskStatsCountLabel.AutoSize = true;
             taskStatsCountLabel.Font =
@@ -1040,11 +1053,36 @@ namespace TODO
                 new Font("Segoe UI", 9);
 
             // Value chart heading.
-            valueChartHeadingLabel.Text = "Daily activity";
+            valueChartHeadingLabel.Text = "Activity over time";
             valueChartHeadingLabel.AutoSize = true;
             valueChartHeadingLabel.Font =
                 new Font("Segoe UI", 11, FontStyle.Bold);
             valueChartHeadingLabel.ForeColor = textColor;
+
+            // Chart time-scale selector.
+            valueChartScaleComboBox.DropDownStyle =
+                ComboBoxStyle.DropDownList;
+
+            valueChartScaleComboBox.Font =
+                new Font("Segoe UI", 9);
+
+            valueChartScaleComboBox.Width = 135;
+
+            valueChartScaleComboBox.Items.AddRange(
+                new object[]
+                {
+                    "Daily",
+                    "Weekly",
+                    "Monthly",
+                    "Yearly"
+                });
+
+            valueChartScaleComboBox.SelectedIndex = 0;
+
+            valueChartScaleComboBox.Visible = false;
+
+            valueChartScaleComboBox.SelectedIndexChanged +=
+                ValueChartScaleComboBox_SelectedIndexChange;
 
             // Empty chart message.
             valueChartEmptyLabel.Text =
@@ -1078,6 +1116,7 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskStatsHeadingLabel);
             taskDetailsPanel.Controls.Add(taskStatsStreakLabel);
             taskDetailsPanel.Controls.Add(taskStatsBestStreakLabel);
+            taskDetailsPanel.Controls.Add(valuePeakDayLabel);
             taskDetailsPanel.Controls.Add(taskStartDateLabel);
             taskDetailsPanel.Controls.Add(taskStatsCountLabel);
             taskDetailsPanel.Controls.Add(taskStatsRateLabel);
@@ -1086,6 +1125,7 @@ namespace TODO
             taskDetailsPanel.Controls.Add(taskStatsMissedLegend);
             taskDetailsPanel.Controls.Add(taskStatsMessageLabel);
             taskDetailsPanel.Controls.Add(valueChartHeadingLabel);
+            taskDetailsPanel.Controls.Add(valueChartScaleComboBox);
             taskDetailsPanel.Controls.Add(valueTaskChart);
             taskDetailsPanel.Controls.Add(valueChartEmptyLabel);
 
@@ -1153,6 +1193,13 @@ namespace TODO
             taskStatsCountLabel.Location =
                 new Point(20, statisticsTop + 108);
 
+            // Peak Day
+            valuePeakDayLabel.Location =
+                new Point(20, statisticsTop + 132);
+
+            valuePeakDayLabel.MaximumSize =
+                new Size(contentWidth, 0);
+
             taskStatsRateLabel.Location =
                 new Point(
                     Math.Max(20, panelWidth - 20 - taskStatsRateLabel.Width),
@@ -1177,10 +1224,23 @@ namespace TODO
                 new Point(20, statisticsTop + 203);
 
             // Value chart.
-            int chartTop = statisticsTop + 150;
+            int chartTop = Math.Max(
+                statisticsTop + 180,
+                valuePeakDayLabel.Visible
+                    ? valuePeakDayLabel.Bottom + 16
+                    : statisticsTop + 150);
 
             valueChartHeadingLabel.Location =
                 new Point(20, chartTop);
+
+            valueChartScaleComboBox.Location =
+                new Point(
+                    Math.Max(
+                        20,
+                        panelWidth - 20 - valueChartScaleComboBox.Width),
+                    chartTop - 5);
+            valueChartScaleComboBox.Anchor =
+                AnchorStyles.Top | AnchorStyles.Right;
 
             valueTaskChart.Location =
                 new Point(20, chartTop + 28);
@@ -1209,6 +1269,10 @@ namespace TODO
             else if (valueChartEmptyLabel.Visible)
             {
                 contentBottom = valueChartEmptyLabel.Bottom;
+            }
+            else if (valuePeakDayLabel.Visible)
+            {
+                contentBottom = valuePeakDayLabel.Bottom;
             }
             else
             {
@@ -1275,104 +1339,135 @@ namespace TODO
             LayoutTaskDetailsControls();
         }
 
+        private void UpdateValueTaskPeakDay(TaskItem task)
+        {
+            PeakDayStatistics peak =
+                statisticsmanager.GetPeakDay(
+                    task,
+                    DateTime.Today);
+
+            if (!peak.HasPeak)
+            {
+                valuePeakDayLabel.Text =
+                    "Peak day: No active day recorded.";
+            }
+            else
+            {
+                string peakDates = string.Join(
+                    ", ",
+                    peak.Dates.Select(date =>
+                    date.ToString(
+                        "dd MM yyyy",
+                        CultureInfo.InvariantCulture)));
+
+                valuePeakDayLabel.Text =
+                    $"Peak day: {peak.PeakValue:0.##} {task.Unit}" +
+                    $" - {peakDates}";
+            }
+            valuePeakDayLabel.Visible = true;
+        }
+
+
         private void UpdateValueTaskChart(TaskItem task)
         {
             task.DailyValues ??=
                 new Dictionary<string, decimal>();
 
+            ValueChartTimeScale scale =
+                valueChartScaleComboBox.SelectedIndex switch
+                {
+                    1 => ValueChartTimeScale.Weekly,
+                    2 => ValueChartTimeScale.Monthly,
+                    3 => ValueChartTimeScale.Yearly,
+                    _ => ValueChartTimeScale.Daily
+                };
+
+            valueChartHeadingLabel.Text =
+                $"{scale} activity";
+
             valueChartHeadingLabel.Visible = true;
+            valueChartScaleComboBox.Visible = true;
             valueChartEmptyLabel.Visible = false;
             valueTaskChart.Visible = false;
 
-            // Clear the previous task's chart.
+            // Clear the previous chart.
             valueTaskChart.Series = Array.Empty<ISeries>();
 
-            // Use the same historical starting date as the streaks.
-            DateTime? historyStart =
-                statisticsmanager.GetHistoryStartDate(task);
+            // Ask StatisticsManager for the aggregated data.
+            List<ValueChartPoint> chartData =
+                statisticsmanager.GetValueTaskChartData(
+                    task,
+                    DateTime.Today,
+                    scale);
 
-            if (!historyStart.HasValue)
+            if (chartData.Count == 0)
             {
                 valueChartEmptyLabel.Text =
-                    "No recorded history is available.";
+                    "No recorded history is available for this period.";
 
                 valueChartEmptyLabel.Visible = true;
                 return;
             }
 
-            DateTime startDate = historyStart.Value.Date;
-            DateTime today = DateTime.Today;
-
-            if (startDate > today)
-            {
-                valueChartEmptyLabel.Text =
-                    "No recorded history is available yet.";
-
-                valueChartEmptyLabel.Visible = true;
-                return;
-            }
-
-            // Exclude today unless a positive value has been recorded.
-            DateTime lastDate = today.AddDays(-1);
-
-            string todayKey = dateManager.GetDateKey(today);
-
-            if (task.DailyValues.TryGetValue(
-                todayKey, out decimal todayValue) && todayValue > 0)
-            {
-                lastDate = today;
-            }
-
+            // Convert the calculated points into LiveCharts points.
             List<DateTimePoint> points =
-                new List<DateTimePoint>();
+                chartData.Select(point =>
+                    new DateTimePoint(
+                        point.PeriodStart,
+                        (double)point.TotalValue))
+                .ToList();
 
-            // Read every calendar day in the historical range.
-            for (DateTime date = startDate;
-                 date <= lastDate;
-                 date = date.AddDays(1))
+            // Configure the horizontal axis for the selected scale.
+            TimeSpan axisUnitWidth;
+            TimeSpan axisMinStep;
+            string dateFormat;
+
+            switch (scale)
             {
-                string dateKey = dateManager.GetDateKey(date);
+                case ValueChartTimeScale.Daily:
+                    axisUnitWidth = TimeSpan.FromDays(1);
+                    axisMinStep = TimeSpan.FromDays(3);
+                    dateFormat = "dd MMM";
+                    break;
 
-                decimal dailyValue =
-                    task.DailyValues.TryGetValue(
-                        dateKey, out decimal value)
-                            ? value
-                            : 0m;
+                case ValueChartTimeScale.Weekly:
+                    axisUnitWidth = TimeSpan.FromDays(7);
+                    axisMinStep = TimeSpan.FromDays(14);
+                    dateFormat = "dd MMM";
+                    break;
 
-                points.Add(
-                    new DateTimePoint(date, (double)dailyValue));
+                case ValueChartTimeScale.Monthly:
+                    axisUnitWidth = TimeSpan.FromDays(30);
+                    axisMinStep = TimeSpan.FromDays(60);
+                    dateFormat = "MMM yy";
+                    break;
+
+                case ValueChartTimeScale.Yearly:
+                    axisUnitWidth = TimeSpan.FromDays(365);
+                    axisMinStep = TimeSpan.FromDays(365);
+                    dateFormat = "yyyy";
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(scale));
             }
 
-            if (points.Count == 0)
-            {
-                valueChartEmptyLabel.Text =
-                    "No completed days to chart yet.";
-
-                valueChartEmptyLabel.Visible = true;
-                return;
-            }
-
-            // Use LiveCharts2's date-aware axis.
-            // InvariantCulture prevents regional-calendar range errors.
             valueTaskChart.XAxes = new Axis[]
-{
-    new DateTimeAxis(
-        TimeSpan.FromDays(1),
-        date => date.ToString(
-            "dd MMM",
-            CultureInfo.InvariantCulture))
-    {
-        // Avoid displaying a label for every single day.
-        MinStep = TimeSpan.FromDays(3).Ticks,
+            {
+        new DateTimeAxis(
+            axisUnitWidth,
+            date => date.ToString(
+                dateFormat,
+                CultureInfo.InvariantCulture))
+        {
+            MinStep = axisMinStep.Ticks,
+            LabelsRotation = 0,
+            TextSize = 10
+        }
+            };
 
-        // Keep labels horizontal.
-        LabelsRotation = 0,
-
-        TextSize = 10
-    }
-};
-
-            // Vertical axis: task quantity.
+            // Vertical axis: accumulated task quantity.
             valueTaskChart.YAxes = new Axis[]
             {
         new Axis
@@ -1390,12 +1485,12 @@ namespace TODO
         }
             };
 
-            // Daily value line.
+            // Draw the aggregated values.
             valueTaskChart.Series = new ISeries[]
             {
         new LineSeries<DateTimePoint>
         {
-            Name = $"Daily {task.Unit}",
+            Name = $"{scale} total {task.Unit}",
 
             Values = points,
 
@@ -1424,6 +1519,34 @@ namespace TODO
 
             valueTaskChart.Visible = true;
         }
+
+        private void ValueChartScaleComboBox_SelectedIndexChange(
+    object? sender,
+    EventArgs e)
+        {
+            if (!taskDetailsPanel.Visible ||
+                string.IsNullOrEmpty(selectedTaskId))
+                return;
+
+            TaskItem? task =
+                taskManager.FindTask(todoData, selectedTaskId);
+
+            if (task?.Type != TaskType.Value)
+                return;
+
+            // Remember the current scroll position.
+            Point previousScrollPosition =
+                taskDetailsPanel.AutoScrollPosition;
+
+            // Update chart data without rebuilding the page layout.
+            UpdateValueTaskChart(task);
+
+            // Restore the previous scroll position.
+            taskDetailsPanel.AutoScrollPosition = new Point(
+                -previousScrollPosition.X,
+                -previousScrollPosition.Y);
+        }
+
         private void RefreshTaskStatisticsBar()
         {
             if (currentTaskStatistics == null ||
@@ -1514,8 +1637,10 @@ namespace TODO
             taskDescriptionTextBox.Visible = isDescriptionExpanded;
             addDescriptionButton.Visible = !isDescriptionExpanded;
 
+            valueChartScaleComboBox.Visible = false;
             valueChartHeadingLabel.Visible = false;
             valueChartEmptyLabel.Visible = false;
+            valuePeakDayLabel.Visible = false;
             valueTaskChart.Visible = false;
 
             if (task.Type == TaskType.Checkbox)
@@ -1545,6 +1670,7 @@ namespace TODO
 
                 taskStatsMessageLabel.Visible= false;
 
+                UpdateValueTaskPeakDay(task);
                 UpdateValueTaskChart(task);
             }
 

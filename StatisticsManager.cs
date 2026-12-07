@@ -4,6 +4,48 @@ using System.Globalization;
 
 namespace TODO
 {
+    internal enum ValueChartTimeScale
+    {
+        Daily,
+        Weekly,
+        Monthly,
+        Yearly
+    }
+
+    internal sealed class ValueChartPoint
+    {
+        public DateTime PeriodStart { get; }
+
+        public decimal TotalValue { get; }
+
+        public ValueChartPoint(
+            DateTime periodStart,
+            decimal totalValue)
+        {
+            PeriodStart = periodStart;
+            TotalValue = totalValue;
+        }
+    }
+
+    internal sealed class PeakDayStatistics
+    {
+        public bool HasPeak { get; }
+
+        public decimal PeakValue { get; }
+
+        public IReadOnlyList<DateTime> Dates { get; }
+
+        public PeakDayStatistics(
+            bool hasPeak,
+            decimal peakValue,
+            IReadOnlyList<DateTime> dates)
+        {
+            HasPeak = hasPeak;
+            PeakValue = peakValue;
+            Dates = dates;
+        }
+    }
+
     internal sealed class TaskStatistics
     {
         public bool HasStartDate { get; }
@@ -84,6 +126,231 @@ namespace TODO
             }
 
             return historyStart;
+        }
+
+        public PeakDayStatistics GetPeakDay(
+    TaskItem task,
+    DateTime today)
+        {
+            if (task.Type != TaskType.Value)
+            {
+                return new PeakDayStatistics(
+                    false, 0m, Array.Empty<DateTime>());
+            }
+
+            task.DailyValues ??=
+                new Dictionary<string, decimal>();
+
+            today = today.Date;
+
+            decimal? highestValue = null;
+            List<DateTime> peakDates = new List<DateTime>();
+
+            foreach (var record in task.DailyValues)
+            {
+                // Zero and negative values cannot be peak days.
+                if (record.Value <= 0)
+                    continue;
+
+                // Only accept valid Gregorian date keys.
+                if (!DateTime.TryParseExact(
+                    record.Key,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateTime recordedDate))
+                {
+                    continue;
+                }
+
+                recordedDate = recordedDate.Date;
+
+                // Ignore future records.
+                if (recordedDate > today)
+                    continue;
+
+                if (!highestValue.HasValue ||
+                    record.Value > highestValue.Value)
+                {
+                    highestValue = record.Value;
+
+                    peakDates.Clear();
+                    peakDates.Add(recordedDate);
+                }
+                else if (record.Value == highestValue.Value)
+                {
+                    // Preserve all dates sharing the highest value.
+                    peakDates.Add(recordedDate);
+                }
+            }
+
+            if (!highestValue.HasValue)
+            {
+                return new PeakDayStatistics(
+                    false, 0m, Array.Empty<DateTime>());
+            }
+
+            peakDates.Sort();
+
+            return new PeakDayStatistics(
+                true,
+                highestValue.Value,
+                peakDates);
+        }
+
+        public List<ValueChartPoint> GetValueTaskChartData(
+            TaskItem task,
+            DateTime today,
+            ValueChartTimeScale scale)
+        {
+            List<ValueChartPoint> result =
+                new List<ValueChartPoint>();
+
+            if (task.Type != TaskType.Value)
+                return result;
+
+            task.DailyValues ??=
+                new Dictionary<string, decimal>();
+
+            today = today.Date;
+
+            DateTime? historyStart =
+                GetHistoryStartDate(task);
+
+            if (!historyStart.HasValue)
+                return result;
+
+            DateTime startDate = historyStart.Value.Date;
+
+            if (startDate > today)
+                return result;
+
+            // Include today only when a positive value exists.
+            DateTime lastDate = today.AddDays(-1);
+
+            string todayKey = dateManager.GetDateKey(today);
+
+            if (task.DailyValues.TryGetValue(
+                todayKey, out decimal todayValue) &&
+                todayValue > 0)
+            {
+                lastDate = today;
+            }
+
+            if (startDate > lastDate)
+                return result;
+
+            // Accumulate daily values into calendar periods.
+            SortedDictionary<DateTime, decimal> totals =
+                new SortedDictionary<DateTime, decimal>();
+
+            for (DateTime date = startDate;
+                 date <= lastDate;
+                 date = date.AddDays(1))
+            {
+                string dateKey = dateManager.GetDateKey(date);
+
+                decimal dailyValue =
+                    task.DailyValues.TryGetValue(
+                        dateKey, out decimal value)
+                            ? value
+                            : 0m;
+
+                DateTime periodStart =
+                    GetPeriodStart(date, scale);
+
+                if (totals.TryGetValue(
+                    periodStart, out decimal existingTotal))
+                {
+                    totals[periodStart] =
+                        existingTotal + dailyValue;
+                }
+                else
+                {
+                    totals[periodStart] = dailyValue;
+                }
+            }
+
+            // Fill every calendar period, including periods with zero.
+            DateTime firstPeriod =
+                GetPeriodStart(startDate, scale);
+
+            DateTime lastPeriod =
+                GetPeriodStart(lastDate, scale);
+
+            for (DateTime period = firstPeriod;
+                 period <= lastPeriod;)
+            {
+                totals.TryGetValue(
+                    period, out decimal periodTotal);
+
+                result.Add(
+                    new ValueChartPoint(period, periodTotal));
+
+                DateTime nextPeriod =
+                    GetNextPeriod(period, scale);
+
+                if (nextPeriod <= period)
+                    break;
+
+                period = nextPeriod;
+            }
+
+            return result;
+        }
+
+        private static DateTime GetPeriodStart(
+            DateTime date,
+            ValueChartTimeScale scale)
+        {
+            date = date.Date;
+
+            switch (scale)
+            {
+                case ValueChartTimeScale.Daily:
+                    return date;
+
+                case ValueChartTimeScale.Weekly:
+                    // Monday is the first day of the week.
+                    int daysSinceMonday =
+                        ((int)date.DayOfWeek + 6) % 7;
+
+                    return date.AddDays(-daysSinceMonday);
+
+                case ValueChartTimeScale.Monthly:
+                    return new DateTime(
+                        date.Year, date.Month, 1);
+
+                case ValueChartTimeScale.Yearly:
+                    return new DateTime(date.Year, 1, 1);
+
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(scale));
+            }
+        }
+
+        private static DateTime GetNextPeriod(
+            DateTime period,
+            ValueChartTimeScale scale)
+        {
+            return scale switch
+            {
+                ValueChartTimeScale.Daily =>
+                    period.AddDays(1),
+
+                ValueChartTimeScale.Weekly =>
+                    period.AddDays(7),
+
+                ValueChartTimeScale.Monthly =>
+                    period.AddMonths(1),
+
+                ValueChartTimeScale.Yearly =>
+                    period.AddYears(1),
+
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(scale))
+            };
         }
 
         public TaskStatistics GetTaskStatistics(
