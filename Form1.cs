@@ -450,6 +450,20 @@ namespace TODO
             }
 
             dataGridView1.EnableHeadersVisualStyles = false;
+
+            // Update the custom checkbox cells so they use the active theme.
+            foreach (DataGridViewRow row in dataGridView1.Rows)
+            {
+                foreach (DataGridViewCell cell in row.Cells)
+                {
+                    if (cell is ThemedCheckBoxCell checkBoxCell)
+                    {
+                        checkBoxCell.Palette = palette;
+                    }
+                }
+            }
+
+            dataGridView1.Invalidate();
         }
 
         private void ApplyContextMenuTheme(
@@ -888,8 +902,8 @@ namespace TODO
 
                         if (task.Type == TaskType.Checkbox)
                         {
-                            DataGridViewCheckBoxCell checkCell =
-                                new DataGridViewCheckBoxCell();
+                            ThemedCheckBoxCell checkCell =
+                                new ThemedCheckBoxCell(activeTheme);
 
                             checkCell.TrueValue = true;
                             checkCell.FalseValue = false;
@@ -2286,8 +2300,8 @@ namespace TODO
 
                     if (task.Type == TaskType.Checkbox)
                     {
-                        DataGridViewCheckBoxCell checkCell =
-                            new DataGridViewCheckBoxCell();
+                        ThemedCheckBoxCell checkCell =
+                            new ThemedCheckBoxCell(activeTheme);
 
                         checkCell.TrueValue = true;
                         checkCell.FalseValue = false;

@@ -3,6 +3,22 @@
   "WorkspaceRootPath": "D:\\Amir\\Programming\\TODO\\TODO\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\themedcheckboxcell.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:themedcheckboxcell.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\form1.designer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:form1.designer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|D:\\Amir\\Programming\\TODO\\TODO\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\statisticsmanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:statisticsmanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
@@ -31,10 +47,6 @@
       "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:datemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
       "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\taskmanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:taskmanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
@@ -51,14 +63,6 @@
       "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:themepalette.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|d:\\amir\\programming\\todo\\todo\\form1.designer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:form1.designer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|D:\\Amir\\Programming\\TODO\\TODO\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
-      "RelativeMoniker": "D:0:0:{F2BEBB86-84FD-DB26-135C-E5D63312FA91}|TODO.csproj|solutionrelative:form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
-    },
-    {
       "AbsoluteMoniker": "D:0:0:{77F13897-188F-495E-A496-C7E5552A27DA}|TODO.csproj|D:\\Amir\\Programming\\TODO\\TODO\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
       "RelativeMoniker": "D:0:0:{77F13897-188F-495E-A496-C7E5552A27DA}|TODO.csproj|solutionrelative:form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
     }
@@ -70,54 +74,33 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 5,
+          "SelectedChildIndex": 2,
           "Children": [
             {
               "$type": "Bookmark",
               "Name": "ST:0:0:{34e76e81-ee4a-11d0-ae2e-00a0c90fffc3}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 2,
-              "Title": "ThemeToggleSwitch.cs",
-              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ThemeToggleSwitch.cs",
-              "RelativeDocumentMoniker": "ThemeToggleSwitch.cs",
-              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\ThemeToggleSwitch.cs",
-              "RelativeToolTip": "ThemeToggleSwitch.cs",
-              "ViewState": "AgIAALQAAAAAAAAAAAAmwA0AAAAfAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-07T15:57:07.167Z",
-              "OwnerCaption": "%2"
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{d78612c7-9962-4b83-95d9-268046dad23a}"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
-              "Title": "WindowsChromeTheme.cs",
-              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\WindowsChromeTheme.cs",
-              "RelativeDocumentMoniker": "WindowsChromeTheme.cs",
-              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\WindowsChromeTheme.cs",
-              "RelativeToolTip": "WindowsChromeTheme.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAHkAAAAAAAAAAAAAAA==",
+              "DocumentIndex": 0,
+              "Title": "ThemedCheckBoxCell.cs",
+              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ThemedCheckBoxCell.cs",
+              "RelativeDocumentMoniker": "ThemedCheckBoxCell.cs",
+              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\ThemedCheckBoxCell.cs",
+              "RelativeToolTip": "ThemedCheckBoxCell.cs",
+              "ViewState": "AgIAACYAAAAAAAAAAAAuwFEAAABAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-07T15:48:05.01Z",
+              "WhenOpened": "2026-12-08T13:43:22.489Z",
+              "EditorCaption": "",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
               "DocumentIndex": 5,
-              "Title": "AppInfo.cs",
-              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\AppInfo.cs",
-              "RelativeDocumentMoniker": "AppInfo.cs",
-              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\AppInfo.cs",
-              "RelativeToolTip": "AppInfo.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAgAAAAqAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-29T11:07:02.339Z",
-              "OwnerCaption": "%2"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 1,
               "Title": "SaveManager.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\SaveManager.cs",
               "RelativeDocumentMoniker": "SaveManager.cs",
@@ -130,7 +113,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 0,
+              "DocumentIndex": 4,
               "Title": "StatisticsManager.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\StatisticsManager.cs",
               "RelativeDocumentMoniker": "StatisticsManager.cs",
@@ -139,12 +122,11 @@
               "ViewState": "AgIAAAAAAAAAAAAAAAAAABcAAAAJAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-12-02T11:32:55.057Z",
-              "EditorCaption": "",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 6,
+              "DocumentIndex": 10,
               "Title": "DateManager.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\DateManager.cs",
               "RelativeDocumentMoniker": "DateManager.cs",
@@ -157,13 +139,26 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 7,
+              "DocumentIndex": 2,
+              "Title": "Form1.Designer.cs",
+              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.Designer.cs",
+              "RelativeDocumentMoniker": "Form1.Designer.cs",
+              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.Designer.cs",
+              "RelativeToolTip": "Form1.Designer.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAFUAAAAXAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-05T10:42:45.75Z",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
               "Title": "Form1.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.cs",
               "RelativeDocumentMoniker": "Form1.cs",
               "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.cs",
               "RelativeToolTip": "Form1.cs",
-              "ViewState": "AgIAAGMDAAAAAAAAAAAswNIAAAAqAAAAAAAAAA==",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA0AAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-11-18T07:05:37.391Z",
               "EditorCaption": "",
@@ -171,19 +166,46 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 4,
-              "Title": "ValueTaskDialog.cs [Design]",
-              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ValueTaskDialog.cs",
-              "RelativeDocumentMoniker": "ValueTaskDialog.cs",
-              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\ValueTaskDialog.cs [Design]",
-              "RelativeToolTip": "ValueTaskDialog.cs [Design]",
+              "DocumentIndex": 7,
+              "Title": "WindowsChromeTheme.cs",
+              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\WindowsChromeTheme.cs",
+              "RelativeDocumentMoniker": "WindowsChromeTheme.cs",
+              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\WindowsChromeTheme.cs",
+              "RelativeToolTip": "WindowsChromeTheme.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAHkAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-07T15:45:30.751Z",
+              "WhenOpened": "2026-12-07T15:48:05.01Z",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 8,
+              "DocumentIndex": 9,
+              "Title": "AppInfo.cs",
+              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\AppInfo.cs",
+              "RelativeDocumentMoniker": "AppInfo.cs",
+              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\AppInfo.cs",
+              "RelativeToolTip": "AppInfo.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAgAAAAqAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-29T11:07:02.339Z",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "ThemeToggleSwitch.cs",
+              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ThemeToggleSwitch.cs",
+              "RelativeDocumentMoniker": "ThemeToggleSwitch.cs",
+              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\ThemeToggleSwitch.cs",
+              "RelativeToolTip": "ThemeToggleSwitch.cs",
+              "ViewState": "AgIAALQAAAAAAAAAAAAmwA0AAAAfAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-07T15:57:07.167Z",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
               "Title": "TaskManager.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\TaskManager.cs",
               "RelativeDocumentMoniker": "TaskManager.cs",
@@ -196,7 +218,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 9,
+              "DocumentIndex": 12,
               "Title": "TODO.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\TODO.cs",
               "RelativeDocumentMoniker": "TODO.cs",
@@ -209,7 +231,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 10,
+              "DocumentIndex": 13,
               "Title": "ValueTaskDialog.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ValueTaskDialog.cs",
               "RelativeDocumentMoniker": "ValueTaskDialog.cs",
@@ -218,11 +240,12 @@
               "ViewState": "AgIAAI4AAAAAAAAAAAAowN8AAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-12-05T10:29:44.593Z",
+              "EditorCaption": "",
               "OwnerCaption": "%2"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 11,
+              "DocumentIndex": 14,
               "Title": "ThemePalette.cs",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ThemePalette.cs",
               "RelativeDocumentMoniker": "ThemePalette.cs",
@@ -235,24 +258,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 12,
-              "Title": "Form1.Designer.cs",
-              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.Designer.cs",
-              "RelativeDocumentMoniker": "Form1.Designer.cs",
-              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.Designer.cs",
-              "RelativeToolTip": "Form1.Designer.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAFUAAAAXAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-05T10:42:45.75Z",
-              "OwnerCaption": "%2"
-            },
-            {
-              "$type": "Bookmark",
-              "Name": "ST:0:0:{d78612c7-9962-4b83-95d9-268046dad23a}"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 13,
+              "DocumentIndex": 3,
               "Title": "Form1.cs [Design]",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.cs",
               "RelativeDocumentMoniker": "Form1.cs",
@@ -264,7 +270,19 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 14,
+              "DocumentIndex": 8,
+              "Title": "ValueTaskDialog.cs [Design]",
+              "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\ValueTaskDialog.cs",
+              "RelativeDocumentMoniker": "ValueTaskDialog.cs",
+              "ToolTip": "D:\\Amir\\Programming\\TODO\\TODO\\ValueTaskDialog.cs [Design]",
+              "RelativeToolTip": "ValueTaskDialog.cs [Design]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-07T15:45:30.751Z",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 15,
               "Title": "Form1.cs [Design]",
               "DocumentMoniker": "D:\\Amir\\Programming\\TODO\\TODO\\Form1.cs",
               "RelativeDocumentMoniker": "Form1.cs",
