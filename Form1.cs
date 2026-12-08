@@ -64,6 +64,12 @@ namespace TODO
         private readonly ThemeToggleSwitch btnThemeToggle =
             new ThemeToggleSwitch();
 
+        private readonly Button btnCompactMode = new Button();
+
+        private CompactModeForm? compactModeForm;
+
+        private bool isCompactModeActive = false;
+
         private ThemePalette activeTheme = ThemePalette.Light;
 
         private bool isDescriptionExpanded = false;
@@ -661,6 +667,7 @@ namespace TODO
             btnAddTask.FlatAppearance.BorderSize = 1;
 
             mainToolbarPanel.Controls.Add(mainPageHeadingLabel);
+            mainToolbarPanel.Controls.Add(btnCompactMode);
             mainToolbarPanel.Controls.Add(btnThemeToggle);
             mainToolbarPanel.Controls.Add(btnAddTask);
 
@@ -680,6 +687,22 @@ namespace TODO
 
             btnThemeToggle.CheckedChanged +=
                 ThemeToggleButton_Click;
+
+            // Compact mode shortcut.
+            btnCompactMode.Size = new Size(78, 30);
+            btnCompactMode.Location =
+                new Point(btnThemeToggle.Left - 86, 6);
+            btnCompactMode.Anchor =
+                AnchorStyles.Top | AnchorStyles.Right;
+            btnCompactMode.Text = "Compact";
+            btnCompactMode.FlatStyle = FlatStyle.Flat;
+            btnCompactMode.UseVisualStyleBackColor = false;
+            btnCompactMode.BackColor = Color.White;
+            btnCompactMode.ForeColor = textColor;
+            btnCompactMode.Cursor = Cursors.Hand;
+            btnCompactMode.FlatAppearance.BorderColor = borderColor;
+            btnCompactMode.FlatAppearance.BorderSize = 1;
+            btnCompactMode.Click += BtnCompactMode_Click;
 
             // Main task grid.
             dataGridView1.Location =
@@ -2570,6 +2593,250 @@ namespace TODO
             return -1;
         }
 
+        private void BtnCompactMode_Click(object? sender, EventArgs e)
+        {
+            if (isCompactModeActive || dataLoadFailed)
+                return;
+
+            // Finish any active edit before copying the grid state into the model.
+            if (dataGridView1.IsCurrentCellInEditMode &&
+                !dataGridView1.EndEdit())
+            {
+                return;
+            }
+
+            // Save details before leaving the full view.
+            if (taskDetailsPanel.Visible)
+            {
+                SaveTaskDetails();
+                taskDetailsPanel.Visible = false;
+                selectedTaskId = null;
+                Text = "TODO";
+            }
+
+            if (dataGridView1.IsCurrentCellInEditMode &&
+                !dataGridView1.EndEdit())
+            {
+                return;
+            }
+
+            // The main grid currently feeds SaveData(), so flush it once before
+            // the compact window starts editing the shared task model directly.
+            SaveData();
+
+            DateTime today = DateTime.Today;
+            string todayKey = dateManager.GetDateKey(today);
+
+            try
+            {
+                todoData.settings ??= new AppSettings();
+
+                Rectangle compactBounds = GetCompactWindowBounds();
+
+                compactModeForm = new CompactModeForm(
+                    todoData.Tasks,
+                    today,
+                    todayKey,
+                    activeTheme,
+                    SaveCompactModeData,
+                    compactBounds,
+                    todoData.settings.CompactWindowTopMost,
+                    SaveCompactWindowPreferences);
+
+                compactModeForm.FormClosed += CompactModeForm_FormClosed;
+                isCompactModeActive = true;
+
+                compactModeForm.Show();
+                Hide();
+            }
+            catch (Exception ex)
+            {
+                isCompactModeActive = false;
+
+                if (compactModeForm != null)
+                {
+                    compactModeForm.Dispose();
+                    compactModeForm = null;
+                }
+
+                Show();
+
+                MessageBox.Show(
+                    "Could not open Compact Mode:\n" + ex.Message,
+                    "Compact Mode Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+
+        private Rectangle GetCompactWindowBounds()
+        {
+            todoData.settings ??= new AppSettings();
+            AppSettings settings = todoData.settings;
+
+            int width = Math.Max(300, settings.CompactWindowWidth);
+            int height = Math.Max(190, settings.CompactWindowHeight);
+
+            // First launch: use the same bottom-right placement as the original compact window.
+            if (!settings.HasCompactWindowPlacement)
+            {
+                Rectangle workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+
+                int defaultX = Math.Max(
+                    workingArea.Left,
+                    workingArea.Right - width - 16);
+
+                int defaultY = Math.Max(
+                    workingArea.Top,
+                    workingArea.Bottom - height - 16);
+
+                return new Rectangle(defaultX, defaultY, width, height);
+            }
+
+            Rectangle savedBounds = new Rectangle(
+                settings.CompactWindowX,
+                settings.CompactWindowY,
+                width,
+                height);
+
+            // If the saved monitor is no longer connected, fall back to the current monitor.
+            Screen? targetScreen = Screen.AllScreens.FirstOrDefault(
+                screen => screen.WorkingArea.IntersectsWith(savedBounds));
+
+            Rectangle targetArea =
+                (targetScreen ?? Screen.FromPoint(Cursor.Position)).WorkingArea;
+
+            // Keep the entire window reachable if screen resolution or monitor layout changed.
+            width = Math.Min(width, targetArea.Width);
+            height = Math.Min(height, targetArea.Height);
+
+            int x = Math.Clamp(
+                settings.CompactWindowX,
+                targetArea.Left,
+                Math.Max(targetArea.Left, targetArea.Right - width));
+
+            int y = Math.Clamp(
+                settings.CompactWindowY,
+                targetArea.Top,
+                Math.Max(targetArea.Top, targetArea.Bottom - height));
+
+            return new Rectangle(x, y, width, height);
+        }
+
+        private bool SaveCompactWindowPreferences(
+            Rectangle bounds,
+            bool isPinned)
+        {
+            if (dataLoadFailed)
+                return false;
+
+            try
+            {
+                todoData.settings ??= new AppSettings();
+                AppSettings settings = todoData.settings;
+
+                // Keep the previous in-memory preferences so a failed save can be rolled back.
+                bool previousHasPlacement = settings.HasCompactWindowPlacement;
+                int previousX = settings.CompactWindowX;
+                int previousY = settings.CompactWindowY;
+                int previousWidth = settings.CompactWindowWidth;
+                int previousHeight = settings.CompactWindowHeight;
+                bool previousTopMost = settings.CompactWindowTopMost;
+
+                settings.HasCompactWindowPlacement = true;
+                settings.CompactWindowX = bounds.X;
+                settings.CompactWindowY = bounds.Y;
+                settings.CompactWindowWidth = Math.Max(300, bounds.Width);
+                settings.CompactWindowHeight = Math.Max(190, bounds.Height);
+                settings.CompactWindowTopMost = isPinned;
+
+                try
+                {
+                    // This save includes both the task edits and the compact-window preferences.
+                    saveManager.Save(todoData);
+                    return true;
+                }
+                catch
+                {
+                    settings.HasCompactWindowPlacement = previousHasPlacement;
+                    settings.CompactWindowX = previousX;
+                    settings.CompactWindowY = previousY;
+                    settings.CompactWindowWidth = previousWidth;
+                    settings.CompactWindowHeight = previousHeight;
+                    settings.CompactWindowTopMost = previousTopMost;
+                    throw;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Could not save Compact Mode preferences:\n" + ex.Message,
+                    "Settings Save Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+
+                return false;
+            }
+        }
+
+        private bool SaveCompactModeData()
+        {
+            if (dataLoadFailed)
+                return false;
+
+            try
+            {
+                // CompactModeForm changes the shared TODO model directly.
+                // Do not call SaveData() here because the full grid is hidden
+                // and would overwrite those newer values.
+                saveManager.Save(todoData);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Could not save the compact task changes:\n" + ex.Message,
+                    "Save Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+
+                return false;
+            }
+        }
+
+        private void CompactModeForm_FormClosed(
+            object? sender,
+            FormClosedEventArgs e)
+        {
+            bool returnToFullMode =
+                compactModeForm?.ReturnToFullMode == true;
+
+            compactModeForm = null;
+
+            if (!returnToFullMode)
+            {
+                // Closing the compact window exits the application.
+                // Form1_FormClosing skips the stale hidden grid save.
+                Close();
+                return;
+            }
+
+            isCompactModeActive = false;
+
+            // Reload the grid from the shared model so compact-mode edits
+            // are visible immediately in the full application.
+            BuildGridFromData();
+            ApplyGridTheme(activeTheme);
+
+            Show();
+
+            if (WindowState == FormWindowState.Minimized)
+                WindowState = FormWindowState.Normal;
+
+            Activate();
+            BringToFront();
+        }
+
         private void Form1_Load(object sender, EventArgs e)
         {
 
@@ -2578,6 +2845,11 @@ namespace TODO
         private void Form1_FormClosing(
     object? sender, FormClosingEventArgs e)
         {
+            // In Compact Mode, the mini-window has already saved directly
+            // from todoData. Saving the hidden grid here would overwrite it.
+            if (isCompactModeActive)
+                return;
+
             if (dataLoadFailed)
                 return;
 

@@ -59,5 +59,17 @@ namespace TODO
         public float FontSize { get; set; } = 9.0f;
 
         public bool IsDarkMode { get; set; } = false;
+
+        public bool HasCompactWindowPlacement { get; set; } = false;
+
+        public int CompactWindowX { get; set; } = 0;
+
+        public int CompactWindowY { get; set; } = 0;
+
+        public int CompactWindowWidth { get; set; } = 360;
+
+        public int CompactWindowHeight { get; set; } = 420;
+
+        public bool CompactWindowTopMost { get; set; } = false;
     }
 }
